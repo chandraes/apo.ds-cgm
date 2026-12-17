@@ -7,10 +7,10 @@
             <h1>{{$stringBulanNow}} {{$tahun}}</h1>
         </div>
     </div>
-    @include('swal')
+
     <div class="flex-row justify-content-between mt-3">
         <div class="col-md-6">
-            <table class="table">
+            <table class="table table-bordered">
                 <tr class="text-center">
                     <td><a href="{{route('home')}}"><img src="{{asset('images/dashboard.svg')}}" alt="dashboard"
                                 width="30"> Dashboard</a></td>
@@ -48,8 +48,8 @@
             <div class="col-md-3 mb-3">
                 <label for="tahun" class="form-label">Tahun</label>
                 <select class="form-select" name="tahun" id="tahun">
-                    @foreach ($dataTahun as $d)
-                    <option value="{{$d->tahun}}" {{$d->tahun == $tahun ? 'selected' : ''}}>{{$d->tahun}}</option>
+                    @foreach ($years as $year)
+                    <option value="{{$year}}" {{$year == $tahun ? 'selected' : ''}}>{{$year}}</option>
                     @endforeach
                 </select>
             </div>
@@ -66,138 +66,55 @@
 </div>
 <div class="container-fluid table-responsive ml-3">
     <div class="row mt-3">
-        <table class="table table-hover table-bordered" id="rekapTable">
-            <thead class=" table-success">
-            <tr>
-                <th class="text-center align-middle">Tanggal</th>
-                <th class="text-center align-middle">Uraian</th>
-                <th class="text-center align-middle">Deposit</th>
-                <th class="text-center align-middle">Titipan</th>
-                <th class="text-center align-middle">Tagihan</th>
-                <th class="text-center align-middle">Bayar</th>
-                <th class="text-center align-middle">Masuk</th>
-                <th class="text-center align-middle">Keluar</th>
-                <th class="text-center align-middle">Saldo</th>
-                <th class="text-center align-middle">Transfer Ke Rekening</th>
-                <th class="text-center align-middle">Bank</th>
-                <th class="text-center align-middle">Modal Investor</th>
-            </tr>
-            <tr class="table-warning">
-                <td colspan="7" class="text-center align-middle">Saldo Bulan
-                    {{$stringBulan}} {{$tahunSebelumnya}}</td>
-                <td></td>
-                <td class="text-center align-middle">Rp. {{$dataSebelumnya ? number_format($dataSebelumnya->saldo,
-                    0, ',','.') : ''}}</td>
-                <td></td>
-                <td></td>
-                <td class="text-center align-middle">Rp. {{$dataSebelumnya ?
-                    number_format($dataSebelumnya->modal_investor_terakhir, 0,',','.') : ''}}</td>
-            </tr>
-            </thead>
-            <tbody>
-                @foreach ($data as $d)
-                <tr>
-                    <td class="text-center align-middle">{{$d->id_tanggal}}</td>
-                    <td class="text-center align-middle">
-                        @if ($d->invoice_tagihan_id)
-                        <a href="{{route('rekap.kas-besar.detail-tagihan', ['invoice' => $d->invoice_tagihan_id])}}">{{$d->uraian}}</a>
-                        @elseif($d->invoice_bayar_id)
-                        <a href="{{route('rekap.kas-besar.detail-bayar', ['invoice' => $d->invoice_bayar_id])}}">{{$d->uraian}}</a>
-                        @else
-                        {{$d->uraian}}
-                        @endif
-
-                    </td>
-                    <td class="text-center align-middle">
-                        {{$d->nomor_deposit != 00 ? $d->kode_deposit.$d->nomor_deposit : ''}}
-                    </td>
-                    <td class="text-center align-middle">
-                        {{$d->nomor_titipan != 00 ? $d->kode_titipan.$d->nomor_titipan : ''}}
-                    </td>
-                    <td class="text-center align-middle">
-                        {{$d->nomor_tagihan != 00 ? $d->kode_tagihan.$d->nomor_tagihan : ''}}
-                    </td>
-                    <td class="text-center align-middle">
-                        {{$d->nomor_bayar != 00 ? $d->kode_bayar.$d->nomor_bayar : ''}}
-                    </td>
-                    <td class="text-center align-middle">{{$d->jenis === 1 ?
-                        number_format($d->nominal_transaksi, 0, ',', '.') : ''}}
-                    </td>
-                    <td class="text-center align-middle text-danger">{{$d->jenis === 0 ?
-                        number_format($d->nominal_transaksi, 0, ',', '.') : ''}}
-                    </td>
-                    <td class="text-center align-middle">{{number_format($d->saldo, 0,',','.')}}</td>
-                    <td class="text-center align-middle">{{$d->nama_rek}}</td>
-                    <td class="text-center align-middle">{{$d->bank}}</td>
-                    <td class="text-center align-middle">{{number_format($d->modal_investor, 0, ',', '.')}}</td>
-                </tr>
-                @endforeach
-                <tr>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                </tr>
-            </tbody>
-            <tfoot>
-                <tr>
-                    <td class="text-center align-middle" colspan="6"><strong>GRAND TOTAL</strong></td>
-                    <td class="text-center align-middle"><strong>{{number_format($data->where('jenis',
-                            1)->sum('nominal_transaksi'), 0, ',', '.')}}</strong></td>
-                    <td class="text-center align-middle text-danger"><strong>{{number_format($data->where('jenis',
-                            0)->sum('nominal_transaksi'), 0, ',', '.')}}</strong></td>
-                    {{-- latest saldo --}}
-                    <td class="text-center align-middle">
-                        <strong>
-                            {{number_format($data->where('jenis',
-                            1)->sum('nominal_transaksi') - $data->where('jenis',
-                            0)->sum('nominal_transaksi') + ($dataSebelumnya ? $dataSebelumnya->saldo : 0), 0,',','.')}}
-                        </strong>
-                    </td>
-                    <td></td>
-                    <td></td>
-                    <td class="text-center align-middle">
-                        <strong>
-                            {{$data->last() ? number_format($data->last()->modal_investor_terakhir, 0, ',', '.') : ''}}
-                        </strong>
-                    </td>
-                </tr>
-            </tfoot>
-        </table>
+        @include('rekap.kas-besar.table')
+        <div id="cashLoading" class="text-center py-2" role="status" hidden>Memuat transaksi…</div>
+        <button type="button" class="btn btn-outline-danger" id="cashRetry" hidden>Coba lagi</button>
     </div>
 </div>
 @endsection
 @push('css')
-<link href="{{asset('assets/css/dt.min.css')}}" rel="stylesheet">
+<link rel="stylesheet" href="{{asset('assets/css/select2.css')}}">
+<link rel="stylesheet" href="{{asset('assets/css/dt.min.css')}}">
 @endpush
 @push('js')
-<script src="{{asset('assets/plugins/date-picker/date-picker.js')}}"></script>
 <script src="{{asset('assets/js/dt5.min.js')}}"></script>
+<script src="{{asset('assets/plugins/select2/select2.full.min.js')}}"></script>
 <script>
-
-    $(document).ready(function() {
-        $('#rekapTable').DataTable({
-            "paging": false,
-            "ordering": false,
-            "searching": false,
-            "scrollCollapse": true,
-            "scrollY": "550px",
-            "fixedColumns": {
-                "leftColumns": 4,
-                "rightColumns": 2
-            },
-
-        });
-
+$(function () {
+    $('#bulan,#tahun').select2({width: '100%'});
+    const table = $('#rekapTable').DataTable({
+        paging: false, ordering: false, searching: false, info: false,
+        scrollY: '52vh', scrollX: true, language: {emptyTable: 'Tidak ada transaksi pada periode ini.'}
     });
-
+    const body = $(table.table().container()).find('.dataTables_scrollBody,.dt-scroll-body')[0];
+    const retry = document.getElementById('cashRetry'), loading = document.getElementById('cashLoading');
+    let busy = false, more = @json($data->hasMorePages()), page = 1;
+    async function load() {
+        if (!body || busy || !more || !retry.hidden || body.scrollHeight - body.scrollTop - body.clientHeight > 150) return;
+        busy = true;
+        loading.hidden = false;
+        try {
+            const url = new URL(@js(route('rekap.kas-besar')));
+            url.search = new URLSearchParams({bulan: {{ $bulan }}, tahun: {{ $tahun }}, through: {{ $through }}, page: page + 1});
+            const response = await fetch(url, {headers:{Accept:'application/json'}});
+            if (!response.ok) throw new Error();
+            const result = await response.json();
+            const top = body.scrollTop;
+            table.rows.add($(result.rows).filter('tr')).draw(false);
+            body.scrollTop = top;
+            more = result.more;
+            page++;
+        } catch {
+            retry.hidden = false;
+        } finally {
+            busy = false;
+            loading.hidden = true;
+            if (more && retry.hidden) requestAnimationFrame(load);
+        }
+    }
+    body?.addEventListener('scroll', load);
+    retry.onclick = () => { retry.hidden = true; load(); };
+    load();
+});
 </script>
 @endpush
