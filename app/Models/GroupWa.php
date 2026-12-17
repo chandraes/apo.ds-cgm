@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CompanyIdentity;
 use App\Services\StarSender;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -14,6 +15,7 @@ class GroupWa extends Model
 
     public function sendWa($tujuan, $pesan)
     {
+        $pesan = '*'.CompanyIdentity::current()['app_singkatan']."*\n".$pesan;
         $storeWa = PesanWa::create([
             'pesan' => $pesan,
             'tujuan' => $tujuan,

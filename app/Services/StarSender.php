@@ -26,7 +26,7 @@ class StarSender
 
     public function sendGroup(): bool
     {
-        return $this->deliver(['messageType' => 'text']);
+        return $this->deliver('text');
     }
 
     public function sendWa()
@@ -102,10 +102,10 @@ class StarSender
             return false;
         }
 
-        return $this->deliver(['messageType' => 'media', 'file' => $this->file]);
+        return $this->deliver('media');
     }
 
-    private function deliver(array $payload): bool
+    private function deliver(string $type): bool
     {
         if (blank($this->apikey) || blank($this->tujuan)) {
             return false;
@@ -114,11 +114,12 @@ class StarSender
             $response = Http::withHeaders(['Authorization' => $this->apikey])
                 ->acceptJson()
                 ->connectTimeout(10)
-                ->timeout(45)
-                ->post('https://api.starsender.online/api/send', $payload + [
+                ->timeout($type === 'text' ? 10 : 45)
+                ->post('https://api.starsender.online/api/send', [
+                    'messageType' => $type,
                     'to' => $this->tujuan,
                     'body' => $this->pesan,
-                ]);
+                ] + ($type === 'media' ? ['file' => $this->file] : []));
         } catch (ConnectionException $exception) {
             Log::warning('StarSender connection failed; delivery status is unknown.');
 

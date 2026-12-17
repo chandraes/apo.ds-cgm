@@ -6,11 +6,11 @@
         <div class="col col-login mx-auto mt-7">
             <div class="text-center text-white">
                 <div class="">
-                    <img src="{{asset('images/cgm.png')}}" class="" alt="" width="200">
+                    <img src="{{ $global_app_logo }}" class="" alt="{{ $global_app_name }}" style="max-width:160px;max-height:96px;object-fit:contain">
                 </div>
                 <br>
-                {{-- <h2>SAIND</h2> --}}
-                <p>Login in. To see it in action.</p>
+                <h2 class="mt-3">{{ $global_app_name }}</h2>
+                <p>{{ $global_app_perusahaan ?: 'Masuk untuk melanjutkan' }}</p>
             </div>
         </div>
         <div class="container-login100">

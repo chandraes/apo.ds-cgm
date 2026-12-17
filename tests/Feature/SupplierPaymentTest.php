@@ -34,6 +34,12 @@ class SupplierPaymentTest extends TestCase
         $this->form = ['total_bayar' => 10000, 'fingerprint' => $response->viewData('fingerprint')];
     }
 
+    public function test_account_lookup(): void
+    {
+        $this->getJson(route('form-supplier.get-rek-supplier', $this->supplier))->assertOk()->assertJsonFragment(['bank' => 'Bank', 'nama_rek' => 'Uji', 'no_rek' => '0']);
+        $this->getJson(route('form-supplier.get-rek-supplier', 0))->assertNotFound();
+    }
+
     public function test_rejects_modified_amount_stale_form_and_backdate(): void
     {
         foreach ([['total_bayar' => 1], ['fingerprint' => str_repeat('a', 64)], ['tanggal' => '2020-01-01']] as $invalid) {
@@ -48,6 +54,7 @@ class SupplierPaymentTest extends TestCase
         $this->post($this->url, $this->form)->assertSessionHas('warning');
         $this->post($this->url, $this->form)->assertSessionHasErrors();
         $this->assertDatabaseCount('invoice_bayars', 1);
+        $this->assertDatabaseHas('document_identities', ['document_type' => 'invoice_bayars', 'source' => 'issued']);
         $this->assertDatabaseCount('invoice_bayar_details', 1);
         $this->assertDatabaseCount('kas_suppliers', 2);
         $this->assertDatabaseHas('kas_besars', ['saldo' => 15000]);
@@ -64,6 +71,6 @@ class SupplierPaymentTest extends TestCase
         Http::assertSentCount(2);
         $this->assertDatabaseHas('pesan_was', ['tujuan' => 'kas-besar', 'status' => 1]);
         $this->assertDatabaseHas('transaksis', ['supplier_id' => $this->supplier, 'bayar' => 1]);
-        $this->assertDatabaseCount('invoice_bayars',1);
+        $this->assertDatabaseCount('invoice_bayars', 1);
     }
 }

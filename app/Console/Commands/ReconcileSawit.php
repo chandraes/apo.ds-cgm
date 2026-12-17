@@ -51,7 +51,7 @@ class ReconcileSawit extends Command
             $expected = DB::table("$ref.migrations")->pluck('migration')->all();
             $files = array_map(fn ($file) => basename($file, '.php'), glob(database_path('migrations/*.php')));
             $settings = '2026_09_08_122734_create_settings_table';
-            if (count($expected) !== 43 || array_diff($files, $expected) || array_diff($expected, $files)
+            if (count($expected) !== 44 || array_diff($files, $expected) || array_diff($expected, $files)
                 || $ran->count() !== $history->count()) {
                 throw new RuntimeException('Riwayat ganda atau acuan migrasi tidak cocok dengan rilis.');
             }
@@ -68,7 +68,9 @@ class ReconcileSawit extends Command
             $names = $ran->keys()->all();
             $legacy = array_merge(array_values($sources), self::ADDITIONS);
             $isLegacy = (bool) array_intersect($legacy, $names);
-            $missing = array_diff($expected, $names, [$settings]);
+            $historyMigration = '2026_12_18_000001_create_identity_history';
+            $newTables = ['settings' => $settings, 'identity_changes' => $historyMigration, 'document_identities' => $historyMigration];
+            $missing = array_diff($expected, $names, $newTables);
             if (array_diff($names, $expected, $legacy) || ($isLegacy && array_diff($legacy, $names))
                 || ($missing && (! $isLegacy || array_diff($missing, array_keys($sources)) || count($missing) !== 9))) {
                 throw new RuntimeException('Riwayat belum lengkap atau tidak dikenal.');
@@ -83,17 +85,17 @@ class ReconcileSawit extends Command
             }
 
             $tables = DB::table('information_schema.tables')->where('table_schema', $ref)->pluck('TABLE_NAME')->all();
-            if (count($tables) !== 31 || ! in_array('settings', $tables, true)) {
-                throw new RuntimeException('Referensi harus berisi 31 tabel.');
+            if (count($tables) !== 33 || ! in_array('settings', $tables, true)) {
+                throw new RuntimeException('Referensi harus berisi 33 tabel.');
             }
             $actual = DB::table('information_schema.tables')->where('table_schema', $target)->pluck('TABLE_NAME')->all();
-            if (array_diff($actual, $tables) || array_diff($tables, $actual, ['settings'])) {
+            if (array_diff($actual, $tables) || array_diff($tables, $actual, array_keys($newTables))) {
                 throw new RuntimeException('Daftar tabel berbeda dari acuan.');
             }
             foreach ($tables as $table) {
-                if ($table === 'settings' && ! $ran->has($settings)) {
-                    if (DB::getSchemaBuilder()->hasTable('settings')) {
-                        throw new RuntimeException('settings sudah ada tanpa catatan migrasi.');
+                if (isset($newTables[$table]) && ! $ran->has($newTables[$table])) {
+                    if (in_array($table, $actual, true)) {
+                        throw new RuntimeException("$table sudah ada tanpa catatan migrasi.");
                     }
 
                     continue;

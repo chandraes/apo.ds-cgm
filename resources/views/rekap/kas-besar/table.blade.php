@@ -7,7 +7,7 @@
     @endif
 </div>
 @endif
-        <table class="table table-hover table-bordered table-sm text-pdf table-pdf" id="rekapTable">
+        <table class="table table-hover table-bordered table-sm text-pdf table-pdf" id="rekapTable" style="width:100%">
             <thead class="table-success">
             <tr>
                 <th class="text-center align-middle">Tanggal</th>

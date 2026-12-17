@@ -1,51 +1,29 @@
 @extends('layouts.app')
 @section('content')
-<div class="container-fluid">
-    <div class="row justify-content-center">
-        <div class="col-md-12 text-center">
-            <h1><u>REKAP KAS BESAR</u></h1>
-            <h1>{{$stringBulanNow}} {{$tahun}}</h1>
+<div class="container-fluid px-md-4">
+    <div class="d-flex flex-wrap justify-content-between gap-3 align-items-end mb-3">
+        <div>
+            <nav class="d-flex gap-2 small mb-2" aria-label="Navigasi rekap">
+                <a href="{{route('home')}}">Dashboard</a><span>/</span><a href="{{route('rekap')}}">Rekap</a>
+            </nav>
+            <h1 class="h3 fw-bold mb-1">Rekap kas besar</h1>
+            <p class="mb-0 text-secondary">{{$stringBulanNow}} {{$tahun}}</p>
         </div>
+        <a class="btn btn-outline-secondary" href="{{route('rekap.kas-besar.print', ['bulan' => $bulan, 'tahun' => $tahun])}}" target="_blank" rel="noopener">
+            <i class="fa fa-print me-1" aria-hidden="true"></i> Cetak PDF
+        </a>
     </div>
-
-    <div class="flex-row justify-content-between mt-3">
-        <div class="col-md-6">
-            <table class="table table-bordered">
-                <tr class="text-center">
-                    <td><a href="{{route('home')}}"><img src="{{asset('images/dashboard.svg')}}" alt="dashboard"
-                                width="30"> Dashboard</a></td>
-                    <td><a href="{{route('rekap')}}"><img src="{{asset('images/rekap.svg')}}" alt="dokumen"
-                                width="30"> REKAP</a></td>
-                    <td>
-                        <a href="{{route('rekap.kas-besar.print', ['bulan' => $bulan, 'tahun' => $tahun])}}" target="_blank"><img src="{{asset('images/print.svg')}}" alt="dokumen"
-                            width="30"> PRINT PDF</a>
-                    </td>
-                </tr>
-            </table>
-        </div>
-    </div>
-</div>
-<div class="container-fluid mt-5">
-    <form action="{{route('rekap.kas-besar')}}" method="get">
-        <div class="row">
-            <div class="col-md-3 mb-3">
+    <form class="mb-3" action="{{route('rekap.kas-besar')}}" method="get">
+        <div class="row g-2 align-items-end">
+            <div class="col-7 col-md-3">
                 <label for="bulan" class="form-label">Bulan</label>
                 <select class="form-select" name="bulan" id="bulan">
-                    <option value="1" {{$bulan=='01' ? 'selected' : '' }}>Januari</option>
-                    <option value="2" {{$bulan=='02' ? 'selected' : '' }}>Februari</option>
-                    <option value="3" {{$bulan=='03' ? 'selected' : '' }}>Maret</option>
-                    <option value="4" {{$bulan=='04' ? 'selected' : '' }}>April</option>
-                    <option value="5" {{$bulan=='05' ? 'selected' : '' }}>Mei</option>
-                    <option value="6" {{$bulan=='06' ? 'selected' : '' }}>Juni</option>
-                    <option value="7" {{$bulan=='07' ? 'selected' : '' }}>Juli</option>
-                    <option value="8" {{$bulan=='08' ? 'selected' : '' }}>Agustus</option>
-                    <option value="9" {{$bulan=='09' ? 'selected' : '' }}>September</option>
-                    <option value="10" {{$bulan=='10' ? 'selected' : '' }}>Oktober</option>
-                    <option value="11" {{$bulan=='11' ? 'selected' : '' }}>November</option>
-                    <option value="12" {{$bulan=='12' ? 'selected' : '' }}>Desember</option>
+                    @foreach(range(1,12) as $number)
+                        <option value="{{ $number }}" @selected($bulan === $number)>{{ \Carbon\Carbon::create(2000,$number,1)->locale('id')->monthName }}</option>
+                    @endforeach
                 </select>
             </div>
-            <div class="col-md-3 mb-3">
+            <div class="col-5 col-md-2">
                 <label for="tahun" class="form-label">Tahun</label>
                 <select class="form-select" name="tahun" id="tahun">
                     @foreach ($years as $year)
@@ -53,19 +31,12 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-3 mb-3">
-                <label for="tahun" class="form-label">&nbsp;</label>
-                <button type="submit" class="btn btn-primary form-control" id="btn-cari">Tampilkan</button>
+            <div class="col-12 col-md-auto">
+                <button type="submit" class="btn btn-success w-100">Tampilkan</button>
             </div>
-            {{-- <div class="col-md-3 mb-3">
-                <label for="showPrint" class="form-label">&nbsp;</label>
-                <a href="{{route('rekap.kas-besar.preview', ['bulan' => $bulan, 'tahun' => $tahun])}}" target="_blank" class="btn btn-secondary form-control" id="btn-cari">Print Preview</a>
-            </div> --}}
         </div>
     </form>
-</div>
-<div class="container-fluid table-responsive ml-3">
-    <div class="row mt-3">
+    <div class="cash-report">
         @include('rekap.kas-besar.table')
         <div id="cashLoading" class="text-center py-2" role="status" hidden>Memuat transaksi…</div>
         <button type="button" class="btn btn-outline-danger" id="cashRetry" hidden>Coba lagi</button>
@@ -75,6 +46,15 @@
 @push('css')
 <link rel="stylesheet" href="{{asset('assets/css/select2.css')}}">
 <link rel="stylesheet" href="{{asset('assets/css/dt.min.css')}}">
+<style>
+.cash-report .dataTables_wrapper, .cash-report .dt-container { width: 100%; min-width: 0; }
+.cash-report table { width: 100%; font-variant-numeric: tabular-nums; }
+.cash-report table th, .cash-report table td { vertical-align: middle; border-color: #b6c8be; }
+.cash-report :is(td:nth-child(1),td:nth-child(7),td:nth-child(8),td:nth-child(9),td:nth-child(12)) { white-space: nowrap; }
+.cash-report thead, .cash-report tfoot { text-align: center; }
+.select2-container .select2-selection--single { min-height: 38px; padding: 4px; }
+.select2-container--default .select2-selection--single .select2-selection__arrow { top: 6px; }
+</style>
 @endpush
 @push('js')
 <script src="{{asset('assets/js/dt5.min.js')}}"></script>
