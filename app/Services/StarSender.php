@@ -24,45 +24,9 @@ class StarSender
         $this->file = $file;
     }
 
-    public function sendGroup()
+    public function sendGroup(): bool
     {
-        $apikey = $this->apikey;
-
-        $pesan = [
-            'messageType' => 'text',
-            'to' => $this->tujuan,
-            'body' => $this->pesan,
-        ];
-        $curl = curl_init();
-
-        curl_setopt_array($curl, [
-            CURLOPT_URL => 'https://api.starsender.online/api/send',
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_ENCODING => '',
-            CURLOPT_MAXREDIRS => 10,
-            CURLOPT_TIMEOUT => 0,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_HTTP_VERSION => CURL_HTTP_VERSION_1_1,
-            CURLOPT_CUSTOMREQUEST => 'POST',
-            CURLOPT_POSTFIELDS => json_encode($pesan),
-            CURLOPT_HTTPHEADER => [
-                'Content-Type:application/json',
-                'Authorization: '.$apikey,
-            ],
-        ]);
-
-        $response = curl_exec($curl);
-
-        curl_close($curl);
-
-        $result = json_decode($response, true);
-
-        if ($result['success'] == true) {
-            return true;
-        } else {
-            return false;
-        }
-
+        return $this->deliver(['messageType' => 'text']);
     }
 
     public function sendWa()
@@ -132,31 +96,37 @@ class StarSender
 
     public function sendWaLama(): bool
     {
-        if (blank($this->apikey) || blank($this->file)) {
+        if (blank($this->file)) {
             Log::warning('StarSender document request missing key or file URL.');
 
             return false;
         }
 
+        return $this->deliver(['messageType' => 'media', 'file' => $this->file]);
+    }
+
+    private function deliver(array $payload): bool
+    {
+        if (blank($this->apikey) || blank($this->tujuan)) {
+            return false;
+        }
         try {
             $response = Http::withHeaders(['Authorization' => $this->apikey])
                 ->acceptJson()
                 ->connectTimeout(10)
                 ->timeout(45)
-                ->post('https://api.starsender.online/api/send', [
-                    'messageType' => 'media',
+                ->post('https://api.starsender.online/api/send', $payload + [
                     'to' => $this->tujuan,
                     'body' => $this->pesan,
-                    'file' => $this->file,
                 ]);
         } catch (ConnectionException $exception) {
-            Log::warning('StarSender document connection failed; delivery status is unknown.');
+            Log::warning('StarSender connection failed; delivery status is unknown.');
 
             return false;
         }
 
         if (! $response->successful() || $response->json('success') !== true) {
-            Log::warning('StarSender document request failed.', ['http_status' => $response->status()]);
+            Log::warning('StarSender request failed.', ['http_status' => $response->status()]);
 
             return false;
         }

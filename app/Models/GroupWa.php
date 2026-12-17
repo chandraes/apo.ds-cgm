@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 class GroupWa extends Model
 {
     use HasFactory;
+
     protected $guarded = ['id'];
 
     public function sendWa($tujuan, $pesan)
@@ -22,9 +23,10 @@ class GroupWa extends Model
         $send = new StarSender($tujuan, $pesan);
         $res = $send->sendGroup();
 
-        if ($res == 'true') {
+        if ($res) {
             $storeWa->update(['status' => 1]);
         }
 
+        return $res;
     }
 }

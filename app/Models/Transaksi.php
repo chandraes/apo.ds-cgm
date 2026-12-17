@@ -77,9 +77,9 @@ class Transaksi extends Model
                 ->get();
     }
 
-    public function notaBayar($supplier_id)
+    public function scopeUnpaidFor($query, $supplier_id)
     {
-        return $this->where('supplier_id', $supplier_id)->where('status', 1)->where('bayar', 0)->orderBy('nota_timbangan')->get();
+        return $query->where('supplier_id', $supplier_id)->where('status', 1)->where('bayar', 0)->orderBy('nota_timbangan')->orderBy('id');
     }
 
     public function notaInvoice($customer_id, $month, $year)
@@ -132,11 +132,6 @@ class Transaksi extends Model
         return $transaksi == 0 ? 0 : number_format($transaksi, 0, ',', '.');
     }
 
-    public function notaBayarBerat($supplier_id)
-    {
-        $transaksi = $this->where('supplier_id', $supplier_id)->where('status', 1)->where('bayar', 0)->sum('berat');
-        return $transaksi == 0 ? 0 : number_format($transaksi, 0, ',', '.');
-    }
 
     public function notaTransaksiTotal($customer_id)
     {
@@ -144,11 +139,6 @@ class Transaksi extends Model
         return $transaksi == 0 ? 0 : number_format($transaksi, 0, ',', '.');
     }
 
-    public function notaBayarTotal($supplier_id)
-    {
-        $transaksi = $this->where('supplier_id', $supplier_id)->where('status', 1)->where('bayar', 0)->sum('total');
-        return $transaksi == 0 ? 0 : number_format($transaksi, 0, ',', '.');
-    }
 
     public function notaTransaksiTotalTagihan($customer_id)
     {
@@ -174,11 +164,6 @@ class Transaksi extends Model
         return $transaksi == 0 ? 0 : number_format($transaksi, 0, ',', '.');
     }
 
-    public function notaBayarTotalBayar($supplier_id)
-    {
-        $transaksi = $this->where('supplier_id', $supplier_id)->where('status', 1)->where('bayar', 0)->sum('total_bayar');
-        return $transaksi == 0 ? 0 : $transaksi;
-    }
 
     public function totalNotaTagihan()
     {

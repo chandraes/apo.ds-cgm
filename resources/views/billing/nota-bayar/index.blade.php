@@ -48,8 +48,11 @@
         </table>
     </div>
     <div class="row mt-5">
-        @if ($data)
-        <form action="{{route('nota-bayar.cutoff', ['supplier' => $supplier->id])}}" method="post" id="lanjutkanForm">
+        @if ($data->isNotEmpty())
+        <form action="{{route('nota-bayar.cutoff', ['supplier' => $supplier->id])}}" method="post" id="lanjutkanForm"
+            data-confirm="Bayar {{ $supplier->nama }}?"
+            data-detail="{{ $data->count() }} nota senilai Rp{{ number_format($totalBayar, 0, ',', '.') }} akan dicatat sebagai pembayaran.">
+                <input type="hidden" name="fingerprint" value="{{ $fingerprint }}">
             @csrf
                 <input type="hidden" class="form-control" id="total_bayar" name="total_bayar" required value="{{$totalBayar}}">
                 <div class="col-md-12">
@@ -64,14 +67,10 @@
 </div>
 @endsection
 @push('css')
-<script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
-<script src="https://code.jquery.com/ui/1.12.1/jquery-ui.min.js"></script>
-<link rel="stylesheet" href="https://code.jquery.com/ui/1.12.1/themes/base/jquery-ui.css">
 <link href="{{asset('assets/css/dt.min.css')}}" rel="stylesheet">
 @endpush
 @push('js')
 <script src="{{asset('assets/js/dt5.min.js')}}"></script>
-<script src="{{asset('assets/js/cleave.min.js')}}"></script>
 <script>
 
         $(document).ready(function() {
@@ -90,41 +89,5 @@
             } ).draw();
         });
 
-        $('#masukForm').submit(function(e){
-            e.preventDefault();
-            Swal.fire({
-                title: 'Apakah data sudah benar?',
-                text: "Pastikan data sudah benar sebelum disimpan!",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Ya, simpan!'
-                }).then((result) => {
-                if (result.isConfirmed) {
-                    $('#spinner').show();
-                    this.submit();
-                }
-            })
-        });
-
-        $('#lanjutkanForm').submit(function(e){
-
-
-            e.preventDefault();
-            Swal.fire({
-                title: 'Apakah data sudah benar?',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Ya, simpan!'
-                }).then((result) => {
-                if (result.isConfirmed) {
-                    $('#spinner').show();
-                    this.submit();
-                }
-            })
-        });
 </script>
 @endpush
