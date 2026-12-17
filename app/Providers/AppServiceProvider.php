@@ -3,6 +3,9 @@
 namespace App\Providers;
 
 use App\Models\Setting;
+use Illuminate\Database\Events\MigrationStarted;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
@@ -23,7 +26,19 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-         if (Schema::hasTable('settings')) {
+        if ($this->app->runningInConsole()) {
+            Event::listen(MigrationStarted::class, function (MigrationStarted $event) {
+                if ($event->method !== 'down') {
+                    return;
+                }
+                $name = basename((new \ReflectionClass($event->migration))->getFileName(), '.php');
+                if (DB::table('migrations')->where('migration', $name)->where('batch', 0)->exists()) {
+                    throw new \RuntimeException("Rollback padanan historis ditolak untuk $name.");
+                }
+            });
+        }
+
+        if (Schema::hasTable('settings')) {
 
             // 1. Ambil dari Cache atau DB
             $settings = Cache::rememberForever('app_settings', function () {
