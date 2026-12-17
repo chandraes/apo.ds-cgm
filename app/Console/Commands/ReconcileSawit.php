@@ -189,8 +189,8 @@ class ReconcileSawit extends Command
             UNION ALL
             SELECT 1 FROM information_schema.SCHEMA_PRIVILEGES
             WHERE REPLACE(GRANTEE, CHAR(39), '') = CURRENT_USER() AND PRIVILEGE_TYPE = 'TRIGGER'
-            AND TABLE_SCHEMA = ?
-        ) AS visible", [$database]);
+            AND TABLE_SCHEMA IN (?, ?)
+        ) AS visible", [$database, addcslashes($database, '_')]);
         if (! $grants->visible) {
             throw new RuntimeException('Hak pemeriksaan trigger tidak memadai.');
         }
