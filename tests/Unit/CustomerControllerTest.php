@@ -2,17 +2,15 @@
 
 namespace Tests\Unit;
 
+use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
-// use Illuminate\Foundation\Testing\RefreshDatabase;
-use App\Models\Customer;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
 
 class CustomerControllerTest extends TestCase
 {
-    // use RefreshDatabase;
+    use DatabaseTransactions;
 
-    public function testStore()
+    public function testStore(): void
     {
         $data = [
             'nama' => 'Test',
@@ -21,26 +19,14 @@ class CustomerControllerTest extends TestCase
             'no_wa' => '1234567890',
             'alamat' => 'Test Address',
             'harga' => '1000',
+            'npwp' => '000000000000000',
+            'ppn_kumulatif' => 1,
         ];
 
-        // Validate the data
-        $validator = Validator::make($data, [
-            'nama' => 'required',
-            'singkatan' => 'required',
-            'cp' => 'required',
-            'no_wa' => 'required',
-            'alamat' => 'required',
-            'harga' => 'required',
-        ]);
-
-        if ($validator->fails()) {
-            $this->fail('Request validation failed');
-        }
-
-        $request = new Request($data);
-
-        $controller = new \App\Http\Controllers\CustomerController();
-        $controller->store($request);
+        $this->actingAs(new User(['role' => 'admin']))
+            ->post(route('db.customer.store'), $data)
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
 
         $this->assertDatabaseHas('customers', $data);
     }
