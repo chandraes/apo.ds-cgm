@@ -2,31 +2,21 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\SendsDocument;
 use App\Models\Dokumen\DokumenData;
 use App\Models\Dokumen\MutasiRekening;
-use App\Services\StarSender;
-use Illuminate\Http\Request;
+use App\Services\PrivateDocument;
+use App\Support\Upload;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\File;
+use Illuminate\Http\Request;
 
 class DokumenController extends Controller
 {
+    use SendsDocument;
+
     public function index()
     {
         return view('dokumen.index');
-    }
-
-    private function sendingWa($tujuan, $pesan, $file)
-    {
-
-        ini_set('post_max_size', '15M');
-        ini_set('upload_max_filesize', '15M');
-
-        $service = new StarSender($tujuan, $pesan, $file);
-
-        $res = $service->sendWaLama();
-
-        return $res;
     }
 
     public function mutasi_rekening(Request $request)
@@ -47,7 +37,7 @@ class DokumenController extends Controller
             '9' => 'September',
             '10' => 'Oktober',
             '11' => 'November',
-            '12' => 'Desember'
+            '12' => 'Desember',
         ];
 
         // Fetch all records for the specified year in a single query
@@ -60,7 +50,7 @@ class DokumenController extends Controller
                 'id' => $mutasiRekening ? $mutasiRekening->id : null,
                 'tahun' => $tahun,
                 'bulan' => $bulan[$i],
-                'file' => $mutasiRekening ? $mutasiRekening->file : null
+                'file' => $mutasiRekening ? $mutasiRekening->file : null,
             ];
         }
 
@@ -68,7 +58,7 @@ class DokumenController extends Controller
             'tahun' => $tahun,
             'dataTahun' => $dataTahun,
             'data' => $data,
-            'bulan' => $bulan
+            'bulan' => $bulan,
         ]);
     }
 
@@ -77,28 +67,15 @@ class DokumenController extends Controller
         $request->validate([
             'tahun' => 'required|numeric',
             'bulan' => 'required|numeric',
-            'file' => 'required|file|mimes:pdf|max:5120'
+            'file' => Upload::rule('pdf'),
         ]);
 
-        $path = public_path('files/dokumen/mutasi-rekening');
-
-        // Check if directory exists, if not create it
-        if (!File::exists($path)) {
-            File::makeDirectory($path, 0755, true);
-        }
-
-        // Store the file
-        $file = $request->file('file');
-        $filename = time() . '.' . $file->getClientOriginalExtension();
-        $file->move($path, $filename);
-
-        // Save the data
-        $data['file'] = 'files/dokumen/mutasi-rekening/' . $filename;
+        $data['file'] = PrivateDocument::store($request->file('file'), 'files/dokumen/mutasi-rekening');
 
         MutasiRekening::create([
             'tahun' => $request->tahun,
             'bulan' => $request->bulan,
-            'file' => $data['file']
+            'file' => $data['file'],
         ]);
 
         return redirect()->route('dokumen.mutasi-rekening')->with('success', 'Data berhasil disimpan');
@@ -106,43 +83,15 @@ class DokumenController extends Controller
 
     public function mutasi_rekening_destroy(MutasiRekening $mutasi)
     {
-        $path = public_path($mutasi->file);
-
-        if(File::exists($path)) {
-            File::delete($path);
-        }
-
         $mutasi->delete();
+        PrivateDocument::delete($mutasi->file);
 
         return redirect()->route('dokumen.mutasi-rekening')->with('success', 'Data berhasil dihapus');
     }
 
     public function kirim_wa(MutasiRekening $mutasi, Request $request)
     {
-        $data = $request->validate([
-            'tujuan' => 'required',
-        ]);
-
-        $data['tujuan'] = str_replace('-', '', $data['tujuan']);
-        Carbon::setLocale('id');
-        $data['pesan'] = Carbon::createFromDate($mutasi->tahun, $mutasi->bulan, 1)->translatedFormat('F Y');
-        // dd($data);
-        // baseurl + file
-        $file = url($mutasi->file);
-
-        ini_set('post_max_size', '15M');
-        ini_set('upload_max_filesize', '15M');
-        // dd($file, $data);
-        $service = new StarSender($data['tujuan'], $data['pesan'], $file);
-
-        $res = $service->sendWaLama();
-
-        if ($res == 'true') {
-            return redirect()->back()->with('success', 'Dokumen berhasil dikirim');
-        } else {
-            return redirect()->back()->with('error', 'Dokumen gagal dikirim ');
-        }
-
+        return $this->sendDocument($request, Carbon::createFromDate($mutasi->tahun, $mutasi->bulan, 1)->locale('id')->translatedFormat('F Y'), $mutasi->file);
     }
 
     public function kontrak_tambang()
@@ -150,7 +99,7 @@ class DokumenController extends Controller
         $data = DokumenData::kontrakTambang()->get();
 
         return view('dokumen.kontrak-tambang.index', [
-            'data' => $data
+            'data' => $data,
         ]);
     }
 
@@ -158,25 +107,12 @@ class DokumenController extends Controller
     {
         $data = $request->validate([
             'nama' => 'required',
-            'file' => 'required|file|mimes:pdf|max:5120',
+            'file' => Upload::rule('pdf'),
             'apa_expired' => 'nullable',
-            'tanggal_expired' => 'required_if:apa_expired,on'
+            'tanggal_expired' => 'required_if:apa_expired,on',
         ]);
 
-        $path = public_path('files/dokumen/kontrak-tambang');
-
-        // Check if directory exists, if not create it
-        if (!File::exists($path)) {
-            File::makeDirectory($path, 0755, true);
-        }
-
-        // Store the file
-        $file = $request->file('file');
-        $filename = time() . '.' . $file->getClientOriginalExtension();
-        $file->move($path, $filename);
-
-        // Save the data
-        $data['file'] = 'files/dokumen/kontrak-tambang/' . $filename;
+        $data['file'] = PrivateDocument::store($request->file('file'), 'files/dokumen/kontrak-tambang');
 
         if ($request->filled('apa_expired')) {
             unset($data['apa_expired']);
@@ -193,13 +129,8 @@ class DokumenController extends Controller
 
     public function kontrak_tambang_destroy(DokumenData $kontrak_tambang)
     {
-        $path = public_path($kontrak_tambang->file);
-
-        if(File::exists($path)) {
-            File::delete($path);
-        }
-
         $kontrak_tambang->delete();
+        PrivateDocument::delete($kontrak_tambang->file);
 
         return redirect()->route('dokumen.kontrak-tambang')->with('success', 'Data berhasil dihapus');
 
@@ -207,23 +138,7 @@ class DokumenController extends Controller
 
     public function kirim_wa_tambang(DokumenData $kontrak_tambang, Request $request)
     {
-        $data = $request->validate([
-            'tujuan' => 'required',
-        ]);
-
-        $data['tujuan'] = str_replace('-', '', $data['tujuan']);
-
-        $data['pesan'] = $kontrak_tambang->nama;
-
-        $file = url($kontrak_tambang->file);
-
-        $res = $this->sendingWa($data['tujuan'], $data['pesan'], $file);
-
-        if ($res == 'true') {
-            return redirect()->back()->with('success', 'Dokumen berhasil dikirim');
-        } else {
-            return redirect()->back()->with('error', 'Dokumen gagal dikirim ');
-        }
+        return $this->sendDocument($request, $kontrak_tambang->nama, $kontrak_tambang->file);
     }
 
     public function kontrak_vendor()
@@ -231,7 +146,7 @@ class DokumenController extends Controller
         $data = DokumenData::kontrakVendor()->get();
 
         return view('dokumen.kontrak-vendor.index', [
-            'data' => $data
+            'data' => $data,
         ]);
     }
 
@@ -239,25 +154,12 @@ class DokumenController extends Controller
     {
         $data = $request->validate([
             'nama' => 'required',
-            'file' => 'required|file|mimes:pdf|max:5120',
+            'file' => Upload::rule('pdf'),
             'apa_expired' => 'nullable',
-            'tanggal_expired' => 'required_if:apa_expired,on'
+            'tanggal_expired' => 'required_if:apa_expired,on',
         ]);
 
-        $path = public_path('files/dokumen/kontrak-vendor');
-
-        // Check if directory exists, if not create it
-        if (!File::exists($path)) {
-            File::makeDirectory($path, 0755, true);
-        }
-
-        // Store the file
-        $file = $request->file('file');
-        $filename = time() . '.' . $file->getClientOriginalExtension();
-        $file->move($path, $filename);
-
-        // Save the data
-        $data['file'] = 'files/dokumen/kontrak-vendor/' . $filename;
+        $data['file'] = PrivateDocument::store($request->file('file'), 'files/dokumen/kontrak-vendor');
 
         if ($request->filled('apa_expired')) {
             unset($data['apa_expired']);
@@ -274,36 +176,15 @@ class DokumenController extends Controller
 
     public function kontrak_vendor_destroy(DokumenData $kontrak_vendor)
     {
-        $path = public_path($kontrak_vendor->file);
-
-        if(File::exists($path)) {
-            File::delete($path);
-        }
-
         $kontrak_vendor->delete();
+        PrivateDocument::delete($kontrak_vendor->file);
 
         return redirect()->route('dokumen.kontrak-vendor')->with('success', 'Data berhasil dihapus');
     }
 
     public function kirim_wa_vendor(DokumenData $kontrak_vendor, Request $request)
     {
-        $data = $request->validate([
-            'tujuan' => 'required',
-        ]);
-
-        $data['tujuan'] = str_replace('-', '', $data['tujuan']);
-
-        $data['pesan'] = $kontrak_vendor->nama;
-
-        $file = url($kontrak_vendor->file);
-
-        $res = $this->sendingWa($data['tujuan'], $data['pesan'], $file);
-
-        if ($res == 'true') {
-            return redirect()->back()->with('success', 'Dokumen berhasil dikirim');
-        } else {
-            return redirect()->back()->with('error', 'Dokumen gagal dikirim ');
-        }
+        return $this->sendDocument($request, $kontrak_vendor->nama, $kontrak_vendor->file);
     }
 
     public function sph()
@@ -311,7 +192,7 @@ class DokumenController extends Controller
         $data = DokumenData::sph()->get();
 
         return view('dokumen.sph.index', [
-            'data' => $data
+            'data' => $data,
         ]);
     }
 
@@ -319,24 +200,11 @@ class DokumenController extends Controller
     {
         $request->validate([
             'nama' => 'required',
-            'file' => 'required|file|mimes:pdf|max:5120',
+            'file' => Upload::rule('pdf'),
             // 'tanggal_expired' => 'required|date'
         ]);
 
-        $path = public_path('files/dokumen/sph');
-
-        // Check if directory exists, if not create it
-        if (!File::exists($path)) {
-            File::makeDirectory($path, 0755, true);
-        }
-
-        // Store the file
-        $file = $request->file('file');
-        $filename = time() . '.' . $file->getClientOriginalExtension();
-        $file->move($path, $filename);
-
-        // Save the data
-        $data['file'] = 'files/dokumen/sph/' . $filename;
+        $data['file'] = PrivateDocument::store($request->file('file'), 'files/dokumen/sph');
 
         DokumenData::create([
             'jenis_dokumen' => 3,
@@ -350,36 +218,15 @@ class DokumenController extends Controller
 
     public function sph_destroy(DokumenData $sph)
     {
-        $path = public_path($sph->file);
-
-        if(File::exists($path)) {
-            File::delete($path);
-        }
-
         $sph->delete();
+        PrivateDocument::delete($sph->file);
 
         return redirect()->route('dokumen.sph')->with('success', 'Data berhasil dihapus');
     }
 
     public function kirim_wa_sph(DokumenData $sph, Request $request)
     {
-        $data = $request->validate([
-            'tujuan' => 'required',
-        ]);
-
-        $data['tujuan'] = str_replace('-', '', $data['tujuan']);
-
-        $data['pesan'] = $sph->nama;
-
-        $file = url($sph->file);
-
-        $res = $this->sendingWa($data['tujuan'], $data['pesan'], $file);
-
-        if ($res == 'true') {
-            return redirect()->back()->with('success', 'Dokumen berhasil dikirim');
-        } else {
-            return redirect()->back()->with('error', 'Dokumen gagal dikirim ');
-        }
+        return $this->sendDocument($request, $sph->nama, $sph->file);
     }
 
     public function company_profile()
@@ -387,7 +234,7 @@ class DokumenController extends Controller
         $data = DokumenData::companyProfil()->get();
 
         return view('company-profile.index', [
-            'data' => $data
+            'data' => $data,
         ]);
     }
 
@@ -395,24 +242,11 @@ class DokumenController extends Controller
     {
         $request->validate([
             'nama' => 'required',
-            'file' => 'required|file|mimes:pdf|max:10000',
+            'file' => Upload::rule('pdf'),
             // 'tanggal_expired' => 'required|date'
         ]);
 
-        $path = public_path('files/dokumen/company-profile');
-
-        // Check if directory exists, if not create it
-        if (!File::exists($path)) {
-            File::makeDirectory($path, 0755, true);
-        }
-
-        // Store the file
-        $file = $request->file('file');
-        $filename = time() . '.' . $file->getClientOriginalExtension();
-        $file->move($path, $filename);
-
-        // Save the data
-        $data['file'] = 'files/dokumen/company-profile/' . $filename;
+        $data['file'] = PrivateDocument::store($request->file('file'), 'files/dokumen/company-profile');
 
         DokumenData::create([
             'jenis_dokumen' => 4,
@@ -426,36 +260,14 @@ class DokumenController extends Controller
 
     public function company_profile_destroy(DokumenData $company_profile)
     {
-        $path = public_path($company_profile->file);
-
-        if(File::exists($path)) {
-            File::delete($path);
-        }
-
         $company_profile->delete();
+        PrivateDocument::delete($company_profile->file);
 
         return redirect()->route('company-profile')->with('success', 'Data berhasil dihapus');
     }
 
     public function kirim_wa_cp(DokumenData $company_profile, Request $request)
     {
-        $data = $request->validate([
-            'tujuan' => 'required',
-        ]);
-
-        $data['tujuan'] = str_replace('-', '', $data['tujuan']);
-
-        $data['pesan'] = $company_profile->nama;
-
-        $file = url($company_profile->file);
-
-        $res = $this->sendingWa($data['tujuan'], $data['pesan'], $file);
-
-        if ($res == 'true') {
-            return redirect()->back()->with('success', 'Dokumen berhasil dikirim');
-        } else {
-            return redirect()->back()->with('error', 'Dokumen gagal dikirim ');
-        }
+        return $this->sendDocument($request, $company_profile->nama, $company_profile->file);
     }
-
 }

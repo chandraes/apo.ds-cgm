@@ -6,7 +6,7 @@ use App\Models\Setting;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
-use Ramsey\Collection\Set;
+use App\Support\Upload;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 
 class SettingController extends Controller
@@ -27,8 +27,8 @@ class SettingController extends Controller
             'app_perusahaan' => 'nullable|string|max:255',
             'app_alamat' => 'nullable|string|max:255',
             'app_keuangan' => 'nullable|string|max:255',
-            'app_logo'    => 'nullable|image|mimes:jpeg,png,jpg,svg|max:2048',
-            'app_favicon' => 'nullable|image|mimes:ico,png|max:1024',
+            'app_logo'    => Upload::rule('logo', false),
+            'app_favicon' => Upload::rule('favicon', false),
         ]);
 
         // 1. UPDATE NAMA APLIKASI

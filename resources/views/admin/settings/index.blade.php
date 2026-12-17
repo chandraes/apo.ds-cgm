@@ -191,7 +191,7 @@
                             <div class="col-md-4 mb-3">
                                 <h6 class="fw-bold text-dark">Logo Aplikasi</h6>
                                 <p class="text-muted small">Logo utama yang muncul di Navbar dan Login page. Format:
-                                    PNG/JPG (Transparan disarankan).</p>
+                                    PNG/JPG, maksimal {{ \App\Support\Upload::limit('logo') }}.</p>
                             </div>
                             <div class="col-md-8">
                                 <div class="d-flex flex-column flex-sm-row align-items-start gap-4">
@@ -210,7 +210,7 @@
                                             @endif
                                         </label>
                                         <input type="file" name="app_logo" id="logoInput" class="d-none-input"
-                                            accept="image/*"
+                                            accept="image/jpeg,image/png"
                                             onchange="previewImage(this, 'logoPreviewImg', 'logoPlaceholder')">
                                         <label for="logoInput"
                                             class="btn btn-outline-primary btn-sm mt-2 rounded-pill px-3">Pilih
@@ -250,7 +250,7 @@
                             <div class="col-md-4 mb-3">
                                 <h6 class="fw-bold text-dark">Favicon</h6>
                                 <p class="text-muted small">Ikon kecil yang muncul di tab browser. Disarankan ukuran
-                                    persegi (32x32 atau 64x64).</p>
+                                    persegi (32×32 atau 64×64). PNG/ICO, maksimal {{ \App\Support\Upload::limit('favicon') }}.</p>
                             </div>
                             <div class="col-md-8">
                                 <div class="d-flex flex-column flex-sm-row align-items-start gap-4">
@@ -270,7 +270,7 @@
                                             @endif
                                         </label>
                                         <input type="file" name="app_favicon" id="favInput" class="d-none-input"
-                                            accept="image/*"
+                                            accept=".ico,image/png"
                                             onchange="previewImage(this, 'favPreviewImg', 'favPlaceholder')">
                                         <label for="favInput"
                                             class="btn btn-outline-primary btn-sm mt-2 rounded-pill px-3">Pilih

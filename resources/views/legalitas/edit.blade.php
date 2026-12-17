@@ -29,8 +29,8 @@
                                 <input type="text" class="form-control" name="nama" id="edit_nama" required>
                             </div>
                             <div class="mb-3">
-                                <label for="file" class="form-label">File <span class="text-danger">(Kosongkan jika tidak ingin mengganti file!) (Max 5Mb!)</span></label>
-                                <input type="file" class="form-control" name="file" id="edit_file">
+                                <label for="file" class="form-label">File <span class="text-danger">(Kosongkan jika tidak ingin mengganti file!) PDF, maksimal {{ \App\Support\Upload::limit('pdf') }}</span></label>
+                                <input type="file" accept="application/pdf" class="form-control" name="file" id="edit_file">
                             </div>
                             <div class="mb-3">
                                 <label class="btn btn-primary active">

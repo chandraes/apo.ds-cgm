@@ -76,7 +76,7 @@
                             @if ($data[$d]['file'] == null)
                                 <button class="btn btn-dark btn-sm" data-bs-toggle="modal" data-bs-target="#modalCreate" onclick="createFun({{ json_encode($data[$d])}}, {{$d}})">Tambah Mutasi Rekening <i class="ms-2 fa fa-plus"></i></button>
                                 @else
-                                <a class="btn btn-primary btn-sm" href="{{ asset($data[$d]['file']) }}" target="_blank">View <i class="ms-2 fa fa-file"></i></a>
+                                <a class="btn btn-primary btn-sm" href="{{ \App\Services\PrivateDocument::url($data[$d]['file']) }}" target="_blank">View <i class="ms-2 fa fa-file"></i></a>
                                 <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#kirimWaModal" onclick="kirimWa({{ json_encode($data[$d]) }})">Kirim Whatsapp <i class="ms-2 fa fa-whatsapp"></i></button>
                                 <form action="{{ route('dokumen.mutasi-rekening.destroy', $data[$d]['id']) }}" method="post" class="d-inline">
                                     @csrf
@@ -95,7 +95,7 @@
                         <td class="text-start align-middle">{{ $k->nama }}</td>
                         <td class="text-center align-middle"> --}}
                             {{-- <div class="d-flex justify-content-center flex-wrap gap-3">
-                                <a class="btn btn-primary btn-sm" href="{{ asset($k->file) }}" target="_blank">View <i class="ms-2 fa fa-file"></i></a>
+                                <a class="btn btn-primary btn-sm" href="{{ \App\Services\PrivateDocument::url($k->file) }}" target="_blank">View <i class="ms-2 fa fa-file"></i></a>
                                 <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#kirimWaModal" onclick="kirimWa({{ $k }})">Kirim Whatsapp <i class="ms-2 fa fa-whatsapp"></i></button>
                                 <button class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#modalEdit" onclick="editFun({{ $k }})">Edit <i class="ms-2 fa fa-edit"></i></button>
                                 <form action="{{ route('legalitas.destroy', $k->id) }}" method="post" class="d-inline">

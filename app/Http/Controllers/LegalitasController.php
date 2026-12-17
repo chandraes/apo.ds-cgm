@@ -2,30 +2,31 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\SendsDocument;
 use App\Models\Legalitas\LegalitasDokumen;
 use App\Models\Legalitas\LegalitasKategori;
-use App\Services\StarSender;
-use Illuminate\Support\Facades\File;
+use App\Services\PrivateDocument;
+use App\Support\Upload;
 use Illuminate\Http\Request;
 
 class LegalitasController extends Controller
 {
+    use SendsDocument;
+
     public function index()
     {
         $kategori = LegalitasKategori::all();
         $count = LegalitasDokumen::count();
 
-        if($count > 0)
-        {
+        if ($count > 0) {
             $dokumen = LegalitasDokumen::orderBy('legalitas_kategori_id')->get()->groupBy('legalitas_kategori_id');
         } else {
             $dokumen = LegalitasDokumen::get()->groupBy('legalitas_kategori_id');
         }
 
-
         return view('legalitas.index', [
             'kategori' => $kategori,
-            'data' => $dokumen
+            'data' => $dokumen,
         ]);
     }
 
@@ -34,33 +35,16 @@ class LegalitasController extends Controller
         $data = $request->validate([
             'legalitas_kategori_id' => 'required',
             'nama' => 'required',
-            'file' => 'required|file|mimes:pdf|max:5120',
+            'file' => Upload::rule('pdf'),
             'apa_expired' => 'nullable',
-            'tanggal_expired' => 'required_if:apa_expired,on'
+            'tanggal_expired' => 'required_if:apa_expired,on',
         ]);
 
-        // dd($data);
-
-        // Define the storage path
-        $path = public_path('files/legalitas');
-
-        // Check if directory exists, if not create it
-        if (!File::exists($path)) {
-            File::makeDirectory($path, 0755, true);
-        }
-
-        // Store the file
-        $file = $request->file('file');
-        $filename = time() . '.' . $file->getClientOriginalExtension();
-        $file->move($path, $filename);
-
-        // Save the data
-        $data['file'] = 'files/legalitas/' . $filename;
+        $data['file'] = PrivateDocument::store($request->file('file'), 'files/legalitas');
 
         if ($request->filled('apa_expired')) {
             unset($data['apa_expired']);
             $data['tanggal_expired'] = date('Y-m-d', strtotime($data['tanggal_expired']));
-            // dd($data);
         }
 
         LegalitasDokumen::create($data);
@@ -73,82 +57,50 @@ class LegalitasController extends Controller
         $data = $request->validate([
             'legalitas_kategori_id' => 'required',
             'nama' => 'required',
-            'file' => 'nullable|file|mimes:pdf|max:5120',
+            'file' => Upload::rule('pdf', false),
             'apa_expired' => 'nullable',
-            'tanggal_expired' => 'required_if:apa_expired,on'
+            'tanggal_expired' => 'required_if:apa_expired,on',
         ]);
 
         if ($request->hasFile('file')) {
-            $path = public_path($legalitas->file);
-
-            if(File::exists($path)) {
-                File::delete($path);
-            }
-
-            $file = $request->file('file');
-            $filename = time() . '.' . $file->getClientOriginalExtension();
-            $file->move(public_path('files/legalitas'), $filename);
-
-            $data['file'] = 'files/legalitas/' . $filename;
+            $oldPath = $legalitas->file;
+            $data['file'] = PrivateDocument::store($request->file('file'), 'files/legalitas');
+        } else {
+            unset($data['file']);
         }
 
         if ($request->filled('apa_expired')) {
             unset($data['apa_expired']);
             $data['tanggal_expired'] = date('Y-m-d', strtotime($data['tanggal_expired']));
-            // dd($data);
         } else {
             $data['tanggal_expired'] = null;
         }
 
         $legalitas->update($data);
+        if (isset($oldPath)) {
+            PrivateDocument::delete($oldPath);
+        }
 
         return redirect()->back()->with('success', 'Dokumen berhasil diubah');
     }
 
     public function destroy(LegalitasDokumen $legalitas)
     {
-        $path = public_path($legalitas->file);
-
-        if(File::exists($path)) {
-            File::delete($path);
-        }
-
         $legalitas->delete();
+        PrivateDocument::delete($legalitas->file);
 
         return redirect()->back()->with('success', 'Dokumen berhasil dihapus');
     }
 
     public function kirim_wa(LegalitasDokumen $legalitas, Request $request)
     {
-        $data = $request->validate([
-            'tujuan' => 'required',
-        ]);
-
-        $data['tujuan'] = str_replace('-', '', $data['tujuan']);
-        $data['pesan'] = $legalitas->nama;
-        // dd($data);
-        // baseurl + file
-        $file = url($legalitas->file);
-
-        ini_set('post_max_size', '15M');
-        ini_set('upload_max_filesize', '15M');
-        // dd($file, $data);
-        $service = new StarSender($data['tujuan'], $data['pesan'], $file);
-
-        $res = $service->sendWaLama();
-
-        if ($res == 'true') {
-            return redirect()->back()->with('success', 'Dokumen berhasil dikirim');
-        } else {
-            return redirect()->back()->with('error', 'Dokumen gagal dikirim ');
-        }
-
+        return $this->sendDocument($request, $legalitas->nama, $legalitas->file);
     }
 
     public function kategori_store(Request $request)
     {
         $data = $request->validate([
-            'nama' => 'required|unique:legalitas_kategoris,nama'
+            'nama' => 'required|unique:legalitas_kategoris,nama',
         ]);
 
         LegalitasKategori::create($data);
@@ -159,7 +111,7 @@ class LegalitasController extends Controller
     public function kategori_update(Request $request, $id)
     {
         $data = $request->validate([
-            'nama' => 'required|unique:legalitas_kategoris,nama,' . $id
+            'nama' => 'required|unique:legalitas_kategoris,nama,'.$id,
         ]);
 
         LegalitasKategori::find($id)->update($data);

@@ -76,7 +76,7 @@
                     <td class="text-center align-middle {{ $isDanger ? 'bg-danger' : '' }}">{{ $k->tanggal_expired ? Carbon::parse($k->tanggal_expired)->format('d-m-Y') : '-' }}</td>
                     <td class="text-center align-middle">
                         <div class="d-flex justify-content-center flex-wrap gap-3">
-                            <a class="btn btn-primary btn-sm" href="{{ asset($k->file) }}" target="_blank">View <i class="ms-2 fa fa-file"></i></a>
+                            <a class="btn btn-primary btn-sm" href="{{ \App\Services\PrivateDocument::url($k->file) }}" target="_blank">View <i class="ms-2 fa fa-file"></i></a>
                             <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#kirimWaModal" onclick="kirimWa({{ $k }})">Kirim Whatsapp <i class="ms-2 fa fa-whatsapp"></i></button>
                             <button class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#modalEdit" onclick="editFun({{ $k }})">Edit <i class="ms-2 fa fa-edit"></i></button>
                             <form action="{{ route('legalitas.destroy', $k->id) }}" method="post" class="d-inline">
@@ -99,7 +99,7 @@
                     <div class="row px-4">
                         <div class="col-md-12">
                             <div class="row mb-2">
-                                <a class="btn btn-primary btn-sm" href="{{asset($k->file)}}" target="_blank">Lihat
+                                <a class="btn btn-primary btn-sm" href="{{\App\Services\PrivateDocument::url($k->file)}}" target="_blank">Lihat
                                     Dokumen <i class="fa fa-file"></i></a>
                             </div>
                         </div>

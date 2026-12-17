@@ -20,8 +20,8 @@
                                 <input type="text" class="form-control" name="nama" id="nama" disabled>
                             </div>
                             <div class="mb-3">
-                                <label for="file" class="form-label">File <span class="text-danger">(Max 5Mb!)</span></label>
-                                <input type="file" class="form-control" name="file" id="file" required>
+                                <label for="file" class="form-label">File <span class="text-danger">PDF, maksimal {{ \App\Support\Upload::limit('pdf') }}</span></label>
+                                <input type="file" accept="application/pdf" class="form-control" name="file" id="file" required>
                             </div>
                         </div>
                     </div>

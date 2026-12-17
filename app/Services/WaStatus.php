@@ -10,7 +10,7 @@ class WaStatus
 
     function __construct()
     {
-        $this->apikey = env('STARSENDER_KEY');
+        $this->apikey = config('services.starsender.key');
     }
 
     public function getStatusWa()
