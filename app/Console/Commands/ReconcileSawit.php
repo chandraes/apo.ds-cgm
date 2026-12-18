@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\SawitTarget;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -171,6 +172,8 @@ class ReconcileSawit extends Command
             || ($this->option('apply') !== null && ! app()->isDownForMaintenance())) {
             throw new RuntimeException('Target production, rilis atau mode pemeliharaan tidak sesuai.');
         }
+
+        SawitTarget::verify($domain, $target);
 
         $git = static fn (...$args) => trim((new Process(['git', ...$args], base_path()))->mustRun()->getOutput());
         if ($git('branch', '--show-current') !== 'main' || $git('rev-parse', 'HEAD') !== $sha
