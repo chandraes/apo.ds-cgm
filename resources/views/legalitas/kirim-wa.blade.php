@@ -8,13 +8,13 @@
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form method="post" id="waForm">
+            <form data-confirm="" method="post" id="waForm" data-approve="Ya, kirim" data-progress="Sedang mengirim…">
                 @csrf
                 <div class="modal-body">
                     <div class="row">
                         <div class="col-md-12">
                             <div class="mb-3">
-                                <label for="nama_dokumen" class="form-label">Nama Dokumen</label>
+                                <label for="nama_dokumen_wa" class="form-label">Nama Dokumen</label>
                                 <input type="text" class="form-control" id="nama_dokumen_wa" disabled>
                             </div>
                             <div class="mb-3">

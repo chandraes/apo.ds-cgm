@@ -13,39 +13,54 @@ class LegalitasController extends Controller
 {
     use SendsDocument;
 
-    public function index()
+    public function index(Request $request)
     {
-        $kategori = LegalitasKategori::all();
-        $count = LegalitasDokumen::count();
+        $filters = $request->validate([
+            'q' => 'nullable|string|max:100',
+            'category' => 'nullable|integer|min:1',
+            'page' => 'sometimes|integer|min:1',
+            'through' => 'sometimes|integer|min:0',
+        ]);
+        $through = $request->expectsJson() ? ($filters['through'] ?? null) : null;
+        $through ??= (int) LegalitasDokumen::max('id');
+        $data = LegalitasDokumen::with('kategori:id,nama')->where('id', '<=', $through)
+            ->when($filters['category'] ?? null, fn ($query, $id) => $query->where('legalitas_kategori_id', $id))
+            ->when(filled($filters['q'] ?? null), function ($query) use ($filters) {
+                $term = '%'.trim($filters['q']).'%';
+                $query->where(fn ($q) => $q->where('nama', 'like', $term)
+                    ->orWhereHas('kategori', fn ($category) => $category->where('nama', 'like', $term)));
+            })->orderBy('legalitas_kategori_id')->orderByDesc('id')
+            ->simplePaginate(20, ['*'], 'page', $request->expectsJson() ? ($filters['page'] ?? 1) : 1);
 
-        if ($count > 0) {
-            $dokumen = LegalitasDokumen::orderBy('legalitas_kategori_id')->get()->groupBy('legalitas_kategori_id');
-        } else {
-            $dokumen = LegalitasDokumen::get()->groupBy('legalitas_kategori_id');
+        if ($request->expectsJson()) {
+            return response()->json(['rows' => view('legalitas.rows', compact('data'))->render(), 'more' => $data->hasMorePages()]);
         }
 
-        return view('legalitas.index', [
-            'kategori' => $kategori,
-            'data' => $dokumen,
+        $kategori = LegalitasKategori::orderBy('nama')->get();
+
+        return view('legalitas.index', compact('kategori', 'data', 'through'));
+    }
+
+    private function documentData(Request $request, bool $required): array
+    {
+        $data = $request->validate([
+            'legalitas_kategori_id' => 'required|integer|exists:legalitas_kategoris,id',
+            'nama' => 'required|string|max:255',
+            'file' => Upload::rule('pdf', $required),
+            'apa_expired' => 'sometimes|in:on',
+            'tanggal_expired' => 'exclude_unless:apa_expired,on|required|date_format:d-m-Y',
         ]);
+
+        $data['tanggal_expired'] = isset($data['tanggal_expired']) ? $request->date('tanggal_expired', 'd-m-Y')->toDateString() : null;
+        unset($data['apa_expired']);
+
+        return $data;
     }
 
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'legalitas_kategori_id' => 'required',
-            'nama' => 'required',
-            'file' => Upload::rule('pdf'),
-            'apa_expired' => 'nullable',
-            'tanggal_expired' => 'required_if:apa_expired,on',
-        ]);
-
+        $data = $this->documentData($request, true);
         $data['file'] = PrivateDocument::store($request->file('file'), 'files/legalitas');
-
-        if ($request->filled('apa_expired')) {
-            unset($data['apa_expired']);
-            $data['tanggal_expired'] = date('Y-m-d', strtotime($data['tanggal_expired']));
-        }
 
         LegalitasDokumen::create($data);
 
@@ -54,26 +69,12 @@ class LegalitasController extends Controller
 
     public function update(LegalitasDokumen $legalitas, Request $request)
     {
-        $data = $request->validate([
-            'legalitas_kategori_id' => 'required',
-            'nama' => 'required',
-            'file' => Upload::rule('pdf', false),
-            'apa_expired' => 'nullable',
-            'tanggal_expired' => 'required_if:apa_expired,on',
-        ]);
-
+        $data = $this->documentData($request, false);
         if ($request->hasFile('file')) {
             $oldPath = $legalitas->file;
             $data['file'] = PrivateDocument::store($request->file('file'), 'files/legalitas');
         } else {
             unset($data['file']);
-        }
-
-        if ($request->filled('apa_expired')) {
-            unset($data['apa_expired']);
-            $data['tanggal_expired'] = date('Y-m-d', strtotime($data['tanggal_expired']));
-        } else {
-            $data['tanggal_expired'] = null;
         }
 
         $legalitas->update($data);
@@ -100,7 +101,7 @@ class LegalitasController extends Controller
     public function kategori_store(Request $request)
     {
         $data = $request->validate([
-            'nama' => 'required|unique:legalitas_kategoris,nama',
+            'nama' => 'required|string|max:255|unique:legalitas_kategoris,nama',
         ]);
 
         LegalitasKategori::create($data);
@@ -111,7 +112,7 @@ class LegalitasController extends Controller
     public function kategori_update(Request $request, $id)
     {
         $data = $request->validate([
-            'nama' => 'required|unique:legalitas_kategoris,nama,'.$id,
+            'nama' => 'required|string|max:255|unique:legalitas_kategoris,nama,'.$id,
         ]);
 
         LegalitasKategori::find($id)->update($data);

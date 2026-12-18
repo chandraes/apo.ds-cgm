@@ -1,265 +1,131 @@
 @extends('layouts.app')
-
 @section('content')
-@php
-    use Carbon\Carbon;
-@endphp
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-12 text-center">
-            <h1><u>LEGALITAS</u></h1>
+<section class="container legal">
+    <a href="{{ route('home') }}" class="small text-decoration-none"><i class="fa fa-angle-left"></i> Dashboard</a>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3 mt-2">
+        <h1 class="h3 fw-bold mb-0">Legalitas</h1>
+        <div class="d-flex gap-2 flex-wrap">
+            <button class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#jabatan"><i class="fa fa-folder-open-o"></i> Kategori</button>
+            <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#modalCreate"><i class="fa fa-plus"></i> Tambah dokumen</button>
         </div>
     </div>
-    @include('swal')
-    @include('legalitas.kategori')
-    @include('legalitas.create')
-    @include('legalitas.edit')
-    @include('legalitas.kirim-wa')
-    <div class="row d-flex justify-content-between mt-3">
-        <div class="col-md-6">
-            <table class="table">
-                <tr class="text-center">
-                    <td><a href="{{route('home')}}"><img src="{{asset('images/dashboard.svg')}}" alt="dashboard"
-                                width="30"> Dashboard</a></td>
-                    <td>
-                        <a href="#" data-bs-toggle="modal" data-bs-target="#jabatan">
-                            <img src="{{asset('images/jabatan.svg')}}" alt="dokumen" width="30"> Tambah Kategori
-                        </a>
-                    </td>
-                    <td><a href="#" data-bs-toggle="modal" data-bs-target="#modalCreate"><img
-                                src="{{asset('images/legalitas.svg')}}" alt="add-document" width="30"> Tambah
-                            Legalitas</a>
-                    </td>
-                </tr>
-            </table>
+    <form class="row g-2 mb-3" action="{{ route('legalitas') }}" method="get">
+        <div class="col-12 col-md-6">
+            <input type="search" name="q" maxlength="100" value="{{ request('q') }}" class="form-control" aria-label="Cari dokumen atau kategori" placeholder="Cari dokumen atau kategori">
         </div>
+        <div class="col-8 col-md-4">
+            <select id="filterCategory" class="form-select" name="category" aria-label="Kategori">
+                <option value="">Semua kategori</option>
+                @foreach ($kategori as $item)
+                    <option value="{{ $item->id }}" @selected(request('category') == $item->id)>{{ $item->nama }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="col-4 col-md-2"><button class="btn btn-dark w-100" type="submit"><i class="fa fa-search"></i> Cari</button></div>
+    </form>
+    <div class="legal-list">
+        <table class="table table-bordered align-middle table-hover w-100" id="documents">
+            <thead class="table-success"><tr>
+                <th>No</th><th>Dokumen dan kategori</th><th>Berlaku hingga</th><th>Aksi</th>
+            </tr></thead>
+            <tbody>@include('legalitas.rows')</tbody>
+        </table>
     </div>
-</div>
-
-
-<div class="container mt-5 table-responsive ">
-    <table class="table table-hover table-bordered" id="karyawan-data">
-        <thead class="table-success">
-            <tr>
-                <th class="text-center align-middle" style="width: 7%">No</th>
-                <th class="text-center align-middle">Kategori</th>
-                <th class="text-center align-middle">Nama Dokumen</th>
-                <th class="text-center align-middle">Tanggal<br>Kadaluarsa</th>
-                <th class="text-center align-middle" style="width: 40%">Action</th>
-            </tr>
-        </thead>
-
-        <tbody>
-            @foreach ($data as $kategoriId => $documents)
-            @php
-                $rowspan = $documents->count();
-                $kategori = $documents->first()->kategori ? $documents->first()->kategori->nama : '-';
-            @endphp
-            @foreach ($documents as $index => $k)
-            @php
-                $isDanger = false;
-                if ($k->tanggal_expired) {
-                    $tanggalExpired = Carbon::parse($k->tanggal_expired);
-                    $now = Carbon::now();
-                    $diffInDays = $tanggalExpired->diffInDays($now, true); // false to allow negative values if the date is in the past
-
-                    // Kondisi untuk menentukan apakah "bahaya" atau tidak
-                    $isDanger = ($diffInDays <= 45 && $diffInDays >= 0) || $tanggalExpired->isPast();
-                }
-            @endphp
-                <tr>
-                    @if ($index == 0)
-                        <td class="text-center align-middle" rowspan="{{ $rowspan }}">{{ $loop->parent->iteration }}</td>
-                        <td class="text-center align-middle" rowspan="{{ $rowspan }}">{{ $kategori }}</td>
-                    @endif
-                    <td class="text-start align-middle {{ $isDanger ? 'bg-danger' : '' }}">{{ $k->nama }}</td>
-                    <td class="text-center align-middle {{ $isDanger ? 'bg-danger' : '' }}">{{ $k->tanggal_expired ? Carbon::parse($k->tanggal_expired)->format('d-m-Y') : '-' }}</td>
-                    <td class="text-center align-middle">
-                        <div class="d-flex justify-content-center flex-wrap gap-3">
-                            <a class="btn btn-primary btn-sm" href="{{ \App\Services\PrivateDocument::url($k->file) }}" target="_blank">View <i class="ms-2 fa fa-file"></i></a>
-                            <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#kirimWaModal" onclick="kirimWa({{ $k }})">Kirim Whatsapp <i class="ms-2 fa fa-whatsapp"></i></button>
-                            <button class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#modalEdit" onclick="editFun({{ $k }})">Edit <i class="ms-2 fa fa-edit"></i></button>
-                            <form action="{{ route('legalitas.destroy', $k->id) }}" method="post" class="d-inline">
-                                @csrf
-                                @method('delete')
-                                <button type="submit" class="btn btn-danger btn-sm" onclick="return confirm('Apakah anda yakin untuk menghapus data ini?')"> Hapus <i class="ms-2 fa fa-trash"></i></button>
-                            </form>
-                        </div>
-                    </td>
-                </tr>
-            @endforeach
-        @endforeach
-        </tbody>       {{-- <tbody>
-            @foreach ($data as $k)
-            <tr>
-                <td class="text-center align-middle">{{$loop->iteration}}</td>
-                <td class="text-center align-middle">{{$k->kategori ? $k->kategori->nama : '-'}}</td>
-                <td class="text-start align-middle">{{$k->nama}}</td>
-                <td class="text-center align-middle">
-                    <div class="row px-4">
-                        <div class="col-md-12">
-                            <div class="row mb-2">
-                                <a class="btn btn-primary btn-sm" href="{{\App\Services\PrivateDocument::url($k->file)}}" target="_blank">Lihat
-                                    Dokumen <i class="fa fa-file"></i></a>
-                            </div>
-                        </div>
-                        <div class="col-md-12 mb-2">
-                            <div class="row ">
-                                <button class="btn btn-success btn-sm" data-bs-toggle="modal"
-                                    data-bs-target="#kirimWaModal" onclick="kirimWa({{$k}})">Kirim Whatsapp <i
-                                        class="fa fa-whatsapp"></i></button>
-                            </div>
-                        </div>
-                        <div class="col-md-12 mb-2">
-                            <div class="row ">
-                                <button class="btn btn-warning btn-sm" data-bs-toggle="modal"
-                                    data-bs-target="#kirimWaModal" onclick="kirimWa({{$k}})">Edit <i
-                                        class="fa fa-edit"></i></button>
-                            </div>
-                        </div>
-                        <div class="col-md-12">
-                            <form action="{{route('legalitas.destroy', $k->id)}}" method="post">
-                                @csrf
-                                @method('delete')
-                                <div class="row">
-                                    <button type="submit" class="btn btn-danger btn-sm"
-                                        onclick="return confirm('Apakah anda yakin untuk menghapus data ini?')"><i
-                                            class="fa fa-trash"></i> Hapus </button>
-                                </div>
-                            </form>
-                        </div>
-                    </div>
-                </td>
-            </tr>
-            @endforeach
-        </tbody> --}}
-    </table>
-</div>
+    <div id="legalLoading" role="status" hidden>Memuat dokumen…</div>
+    <button id="legalRetry" class="btn btn-outline-danger" hidden>Gagal memuat. Coba lagi</button>
+</section>
+@include('legalitas.kategori')
+@include('legalitas.create')
+@include('legalitas.edit')
+@include('legalitas.kirim-wa')
 @endsection
+
 @push('css')
-<link href="{{asset('assets/css/dt.min.css')}}" rel="stylesheet">
-<link href="{{asset('assets/js/flatpickr/flatpickr.min.css')}}" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset('assets/css/dt.min.css') }}">
+<link rel="stylesheet" href="{{ asset('assets/css/select2.css') }}">
+<link rel="stylesheet" href="{{ asset('assets/js/flatpickr/flatpickr.min.css') }}">
+<style>
+.legal-list table.table { table-layout:fixed; --bs-table-border-color:#becdc7; font-size:.93rem; margin:0!important }
+.legal-list :is(td,th) { overflow-wrap:anywhere; vertical-align:middle }
+.legal-list th:first-child { width:6% }
+.legal-list th:nth-child(3) { width:19% }
+.legal-list th:last-child { width:39% }
+.legal-list .dt-scroll-headInner,.legal-list .dt-scroll-headInner table { width:100%!important }
+.legal-actions {display:flex; align-items:center; flex-wrap:wrap; gap:.5rem}
+.legal-actions .btn {white-space:nowrap; min-height:36px}
+.legal .select2-selection--single,.modal .select2-selection--single {min-height:38px; padding:4px}
+.legal-list .dt-scroll-body {overscroll-behavior:contain}
+@media(max-width:767px) {
+    .legal-list .dt-scroll-head { display:none }
+    .legal-list table,.legal-list tbody,.legal-list tr,.legal-list td {display:block; width:100%!important}
+    .legal-list colgroup,.legal-list thead,.legal-list tfoot {display:none}
+    .legal-list tbody tr {display:grid;grid-template-columns:2rem minmax(0,1fr);border:1px solid #aec9bb;border-radius:12px;background:white;margin-bottom:.65rem;padding:.75rem;gap:.45rem}
+    .legal-list tbody td {border:0!important; padding:0!important;box-shadow:none!important}
+    .legal-list td:first-child {background:#d1e7dd;border-radius:6px;align-self:start}
+    .legal-list td:nth-child(3) {grid-column:2;font-size:.88rem}
+    .legal-list td:nth-child(3)::before {content:'Berlaku hingga ';color:#55615e}
+    .legal-list td:last-child {grid-column:1/-1}
+    .legal-list td.dt-empty {background:white}
+    .legal-actions {display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
+    .legal-actions .btn {width:100%;min-height:40px;align-content:center}
+}
+</style>
 @endpush
 @push('js')
-<script src="{{asset('assets/js/flatpickr/flatpickr.js')}}"></script>
-<script src="{{asset('assets/plugins/date-picker/date-picker.js')}}"></script>
-<script src="{{asset('assets/plugins/datatable/datatables.min.js')}}"></script>
-<script src="{{asset('assets/js/cleave.min.js')}}"></script>
+<script src="{{ asset('assets/js/dt5.min.js') }}"></script>
+<script src="{{ asset('assets/plugins/select2/select2.full.min.js') }}"></script>
+<script src="{{ asset('assets/js/flatpickr/flatpickr.js') }}"></script>
+<script src="{{ asset('assets/js/cleave.min.js') }}"></script>
+@include('partials.scroll-rows')
 <script>
-    function kirimWa(data) {
-        document.getElementById('nama_dokumen_wa').value = data.nama;
-       document.getElementById('waForm').action = '/legalitas/kirim-wa/'+data.id;
-    }
-
-    function editFun(data) {
-        document.getElementById('editForm').action = '/legalitas/update/'+data.id;
-        document.getElementById('edit_legalitas_kategori_id').value = data.legalitas_kategori_id;
-
-        if (data.tanggal_expired) {
-            document.getElementById('edit_apa_expired').checked = true;
-            document.getElementById('edit_tgl_ex').style.display = 'block';
-            const dateParts = data.tanggal_expired.split('-');
-            const year = dateParts[0];
-            const month = dateParts[1];
-            const day = dateParts[2];
-
-            // Format the date to d-m-Y
-            const formattedDate = `${day}-${month}-${year}`;
-
-            // Set the value of the input field
-            document.getElementById('edit_tanggal_expired').value = formattedDate;
-            document.getElementById('edit_tanggal_expired').flatpickr({
-                dateFormat: 'd-m-Y',
-                allowInput: true,
-            });
-
-        } else {
-            document.getElementById('edit_apa_expired').checked = false;
-            document.getElementById('edit_tanggal_expired').value = '';
-            document.getElementById('edit_tgl_ex').style.display = 'none';
-        }
-
-        document.getElementById('edit_nama').value = data.nama;
-    }
-
-    var tujuan = new Cleave('#tujuan', {
-        delimiter: '-',
-        blocks: [4, 4, 8]
+function toggleNamaJabatan(id) {
+    const input = document.getElementById('nama_jabatan-'+id);
+    input.readOnly = !input.readOnly;
+    if (input.readOnly) input.value = input.defaultValue;
+    else input.focus();
+    document.getElementById('buttonJabatan-'+id).hidden = input.readOnly;
+}
+$(function () {
+    const table = $('#documents').DataTable({
+        paging:false,ordering:false,searching:false,info:false,autoWidth:false,
+        scrollY:'54vh',language:{emptyTable:'Tidak ada dokumen yang cocok.'}
     });
-
-    $('#waForm').submit(function(e){
-            e.preventDefault();
-            Swal.fire({
-                title: 'Apakah data sudah benar?',
-                text: "Pastikan data sudah benar sebelum disimpan!",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Ya, simpan!'
-                }).then((result) => {
-                if (result.isConfirmed) {
-                    $('#spinner').show();
-                    this.submit();
-                }
-            })
-        });
-
-        $('#createForm').submit(function(e){
-            e.preventDefault();
-            Swal.fire({
-                title: 'Apakah data sudah benar?',
-                text: "Pastikan data sudah benar sebelum disimpan!",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Ya, simpan!'
-                }).then((result) => {
-                if (result.isConfirmed) {
-                    $('#spinner').show();
-                    this.submit();
-                }
-            })
-        });
-
-        $('#editForm').submit(function(e){
-            e.preventDefault();
-            Swal.fire({
-                title: 'Apakah data sudah benar?',
-                text: "Pastikan data sudah benar sebelum disimpan!",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Ya, simpan!'
-                }).then((result) => {
-                if (result.isConfirmed) {
-                    $('#spinner').show();
-                    this.submit();
-                }
-            })
-        });
-
-    $(document).ready(function() {
-        $('#karyawan-data').DataTable();
-
-    } );
-
-    function toggleNamaJabatan(id) {
-
-        // check if input is readonly
-        if ($('#nama_jabatan-'+id).attr('readonly')) {
-            // remove readonly
-            $('#nama_jabatan-'+id).removeAttr('readonly');
-            // show button
-            $('#buttonJabatan-'+id).removeAttr('hidden');
-        } else {
-            // add readonly
-            $('#nama_jabatan-'+id).attr('readonly', true);
-            // hide button
-            $('#buttonJabatan-'+id).attr('hidden', true);
-        }
+    scrollRows(table,'legal',@js(route('legalitas')), @js(array_merge(array_filter(request()->only('category','q'), 'filled'),['through'=>$through])), @json($data->hasMorePages()),true);
+    $('#filterCategory').select2({width:'100%'});
+    for (const prefix of ['', 'edit_']) {
+        const select = $('#'+prefix+'legalitas_kategori_id');
+        select.select2({dropdownParent:select.closest('.modal'),width:'100%'});
+        const input = document.getElementById(prefix+'tanggal_expired');
+        flatpickr(input,{dateFormat:'d-m-Y'});
+        $('#'+prefix+'apa_expired').on('change',function(){
+            $('#'+prefix+'tgl_ex').toggle(this.checked);
+            input.disabled = !this.checked;
+            if (!this.checked) input._flatpickr.clear();
+        }).trigger('change');
     }
+    new Cleave('#tujuan',{delimiter:'-',blocks:[4,4,8],numericOnly:true});
+    for (const id of ['modalEdit','kirimWaModal']) {
+        document.getElementById(id).addEventListener('show.bs.modal',event=>{
+            const button = event.relatedTarget;
+            const row = button.closest('.legal-actions').dataset;
+            const form = event.target.querySelector('form');
+            form.reset();
+            form.action=button.dataset.url;
+            if (id==='modalEdit') {
+                $('#edit_nama').val(row.name);
+                $('#edit_legalitas_kategori_id').val(row.category).trigger('change');
+                $('#edit_apa_expired').prop('checked',!!row.date).trigger('change');
+                document.getElementById('edit_tanggal_expired')._flatpickr.setDate(row.date,false,'d-m-Y');
+            } else $('#nama_dokumen_wa').val(row.name);
+        });
+    }
+    document.addEventListener('submit',event=>{
+        const form = event.target;
+        if (!form.closest('.modal') || !form.hasAttribute('data-confirm') || form.querySelector('[value="delete"]')) return;
+        const name = form.querySelector('[name="nama"]')?.value;
+        if (form.id==='waForm') form.dataset.confirm='Kirim '+$('#nama_dokumen_wa').val()+' ke '+$('#tujuan').val()+'?';
+        else form.dataset.confirm=(form.id==='editForm' || form.querySelector('[value="patch"]')?'Ubah ':'Tambah ')+(form.closest('#jabatan')?'kategori ':'dokumen ')+name+'?';
+    },true);
+});
 </script>
 @endpush

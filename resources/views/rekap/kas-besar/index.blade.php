@@ -57,6 +57,7 @@
 </style>
 @endpush
 @push('js')
+@include('partials.scroll-rows')
 <script src="{{asset('assets/js/dt5.min.js')}}"></script>
 <script src="{{asset('assets/plugins/select2/select2.full.min.js')}}"></script>
 <script>
@@ -66,35 +67,7 @@ $(function () {
         paging: false, ordering: false, searching: false, info: false,
         scrollY: '52vh', scrollX: true, language: {emptyTable: 'Tidak ada transaksi pada periode ini.'}
     });
-    const body = $(table.table().container()).find('.dataTables_scrollBody,.dt-scroll-body')[0];
-    const retry = document.getElementById('cashRetry'), loading = document.getElementById('cashLoading');
-    let busy = false, more = @json($data->hasMorePages()), page = 1;
-    async function load() {
-        if (!body || busy || !more || !retry.hidden || body.scrollHeight - body.scrollTop - body.clientHeight > 150) return;
-        busy = true;
-        loading.hidden = false;
-        try {
-            const url = new URL(@js(route('rekap.kas-besar')));
-            url.search = new URLSearchParams({bulan: {{ $bulan }}, tahun: {{ $tahun }}, through: {{ $through }}, page: page + 1});
-            const response = await fetch(url, {headers:{Accept:'application/json'}});
-            if (!response.ok) throw new Error();
-            const result = await response.json();
-            const top = body.scrollTop;
-            table.rows.add($(result.rows).filter('tr')).draw(false);
-            body.scrollTop = top;
-            more = result.more;
-            page++;
-        } catch {
-            retry.hidden = false;
-        } finally {
-            busy = false;
-            loading.hidden = true;
-            if (more && retry.hidden) requestAnimationFrame(load);
-        }
-    }
-    body?.addEventListener('scroll', load);
-    retry.onclick = () => { retry.hidden = true; load(); };
-    load();
+    scrollRows(table, 'cash', @js(route('rekap.kas-besar')), {bulan: {{ $bulan }}, tahun: {{ $tahun }}, through: {{ $through }}}, @json($data->hasMorePages()));
 });
 </script>
 @endpush

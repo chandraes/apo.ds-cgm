@@ -19,13 +19,13 @@ document.addEventListener('submit', async event => {
     form.dataset.busy = '1';
     const result = await Swal.fire({
         titleText: form.dataset.confirm, text: form.dataset.detail, icon: 'question',
-        showCancelButton: true, confirmButtonText: 'Ya, simpan', cancelButtonText: 'Batal'
+        showCancelButton: true, confirmButtonText: form.dataset.approve || 'Ya, simpan', cancelButtonText: 'Batal'
     });
     if (!result.isConfirmed) {
         delete form.dataset.busy;
         return;
     }
-    Swal.fire({titleText: 'Sedang menyimpan…', allowEscapeKey: false, allowOutsideClick: false,
+    Swal.fire({titleText: form.dataset.progress || 'Sedang menyimpan…', allowEscapeKey: false, allowOutsideClick: false,
         showConfirmButton: false, didOpen: () => Swal.showLoading()});
     HTMLFormElement.prototype.submit.call(form);
 });
