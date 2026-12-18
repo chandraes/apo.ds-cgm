@@ -1,18 +1,21 @@
 @extends('layouts.app')
 @section('content')
-<div class="container-fluid px-md-4">
-    <div class="d-flex flex-wrap justify-content-between gap-3 align-items-end mb-3">
-        <div>
-            <nav class="d-flex gap-2 small mb-2" aria-label="Navigasi rekap">
-                <a href="{{route('home')}}">Dashboard</a><span>/</span><a href="{{route('rekap')}}">Rekap</a>
-            </nav>
-            <h1 class="h3 fw-bold mb-1">Rekap kas besar</h1>
-            <p class="mb-0 text-secondary">{{$stringBulanNow}} {{$tahun}}</p>
-        </div>
-        <a class="btn btn-outline-secondary" href="{{route('rekap.kas-besar.print', ['bulan' => $bulan, 'tahun' => $tahun])}}" target="_blank" rel="noopener">
-            <i class="fa fa-print me-1" aria-hidden="true"></i> Cetak PDF
+<div class="container-fluid">
+    <h1 class="text-center">
+        <u>REKAP KAS BESAR</u>
+        <span class="d-block mt-2">{{ $stringBulanNow }} {{ $tahun }}</span>
+    </h1>
+    <nav class="col-md-6 d-flex border-bottom mt-3 mb-4 mb-md-5 text-center" aria-label="Navigasi rekap">
+        <a class="flex-fill p-2" href="{{ route('home') }}">
+            <img src="{{ asset('images/dashboard.svg') }}" width="30" alt=""> Dashboard
         </a>
-    </div>
+        <a class="flex-fill p-2" href="{{ route('rekap') }}">
+            <img src="{{ asset('images/rekap.svg') }}" width="30" alt=""> REKAP
+        </a>
+        <a class="flex-fill p-2" href="{{ route('rekap.kas-besar.print', ['bulan' => $bulan, 'tahun' => $tahun]) }}" target="_blank" rel="noopener">
+            <img src="{{ asset('images/print.svg') }}" width="30" alt=""> PRINT PDF
+        </a>
+    </nav>
     <form class="mb-3" action="{{route('rekap.kas-besar')}}" method="get">
         <div class="row g-2 align-items-end">
             <div class="col-7 col-md-3">
@@ -23,7 +26,7 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-5 col-md-2">
+            <div class="col-5 col-md-3">
                 <label for="tahun" class="form-label">Tahun</label>
                 <select class="form-select" name="tahun" id="tahun">
                     @foreach ($years as $year)
@@ -31,13 +34,13 @@
                     @endforeach
                 </select>
             </div>
-            <div class="col-12 col-md-auto">
-                <button type="submit" class="btn btn-success w-100">Tampilkan</button>
+            <div class="col-12 col-md-3">
+                <button type="submit" class="btn btn-primary w-100">Tampilkan</button>
             </div>
         </div>
     </form>
-    <div class="cash-report">
-        @include('rekap.kas-besar.table')
+    <div class="cash-report mt-4">
+        @include('rekap.kas-besar.table', ['interactive' => true])
         <div id="cashLoading" class="text-center py-2" role="status" hidden>Memuat transaksi…</div>
         <button type="button" class="btn btn-outline-danger" id="cashRetry" hidden>Coba lagi</button>
     </div>
@@ -51,7 +54,7 @@
 .cash-report table { width: 100%; font-variant-numeric: tabular-nums; }
 .cash-report table th, .cash-report table td { vertical-align: middle; border-color: #b6c8be; }
 .cash-report :is(td:nth-child(1),td:nth-child(7),td:nth-child(8),td:nth-child(9),td:nth-child(12)) { white-space: nowrap; }
-.cash-report thead, .cash-report tfoot { text-align: center; }
+.cash-report thead th, .cash-report tfoot th { text-align: center; }
 .select2-container .select2-selection--single { min-height: 38px; padding: 4px; }
 .select2-container--default .select2-selection--single .select2-selection__arrow { top: 6px; }
 </style>
