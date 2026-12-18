@@ -1,0 +1,20 @@
+{
+  "cgm-sawit-gsa.ds-groups.com": {
+    "server": "{{GSA_SERVER}}",
+    "database": "{{GSA_DATABASE}}",
+    "checkout": "{{GSA_CHECKOUT}}",
+    "public": "{{GSA_LEGACY_PUBLIC}}"
+  },
+  "cgm-sawit-kis.ds-groups.com": {
+    "server": "{{KIS_SERVER}}",
+    "database": "{{KIS_DATABASE}}",
+    "checkout": "{{KIS_CHECKOUT}}",
+    "public": "{{KIS_LEGACY_PUBLIC}}"
+  },
+  "cgm-sawit-tbl.ds-groups.com": {
+    "server": "{{TBL_SERVER}}",
+    "database": "{{TBL_DATABASE}}",
+    "checkout": "{{TBL_CHECKOUT}}",
+    "public": "{{TBL_LEGACY_PUBLIC}}"
+  }
+}

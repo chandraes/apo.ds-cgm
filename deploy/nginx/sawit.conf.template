@@ -1,0 +1,17 @@
+# Include in the existing HTTPS server. Keep the existing TLS, redirects and headers.
+# Replace matching locations instead of adding duplicate ones.
+root {{CHECKOUT}}/public;
+index index.php;
+client_max_body_size 16m;
+include {{PRIVATE_RULES}};
+location / {
+    try_files $uri $uri/ /index.php?$query_string;
+}
+location = /index.php {
+    include {{FASTCGI_PARAMS}};
+    fastcgi_param SCRIPT_FILENAME $realpath_root/index.php;
+    fastcgi_param HTTPS on;
+    fastcgi_pass unix:{{SOCKET}};
+}
+location ~ \.php(?:/|$) { return 404; }
+location ~ /\.(?!well-known/) { deny all; }
