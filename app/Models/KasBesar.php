@@ -2,7 +2,7 @@
 
 namespace App\Models;
 
-use Carbon\Carbon;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -34,26 +34,14 @@ class KasBesar extends Model
         return date('d-m-Y', strtotime($this->tanggal));
     }
 
-    public function lastKasBesarByMonth($month, $year)
+    protected static function booted(): void
     {
-        // return $this->whereMonth('tanggal', $month)->whereYear('tanggal', $year)->latest()->orderBy('id', 'desc')->first();
-        $data = $this->whereMonth('created_at', $month)
-            ->whereYear('created_at', $year)
-            ->orderBy('id', 'desc')
-            ->first();
-
-        if (!$data) {
-            $data = $this->where('created_at', '<', Carbon::create($year, $month, 1))
-                    ->orderBy('id', 'desc')
-                    ->first();
-        }
-
-        return $data;
-    }
-
-    public function kasBesarNow($month, $year)
-    {
-        return $this->whereMonth('tanggal', $month)->whereYear('tanggal', $year)->get();
+        static::creating(function (self $entry) {
+            if ($entry->tanggal && !now()->isSameDay($entry->tanggal)) {
+                throw ValidationException::withMessages(['tanggal' => 'Gunakan tanggal hari ini untuk transaksi kas besar.']);
+            }
+            $entry->tanggal = today()->toDateString();
+        });
     }
 
     public function dataTahun()

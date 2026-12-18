@@ -2,8 +2,10 @@
 
 namespace App\Providers;
 
-use App\Models\Setting;
-use Illuminate\Support\Facades\Cache;
+use App\Services\CompanyIdentity;
+use Illuminate\Database\Events\MigrationStarted;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -23,57 +25,28 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-         if (Schema::hasTable('settings')) {
-
-            // 1. Ambil dari Cache atau DB
-            $settings = Cache::rememberForever('app_settings', function () {
-                return Setting::pluck('value', 'key')->toArray();
+        if ($this->app->runningInConsole()) {
+            Event::listen(MigrationStarted::class, function (MigrationStarted $event) {
+                if ($event->method !== 'down') {
+                    return;
+                }
+                $name = basename((new \ReflectionClass($event->migration))->getFileName(), '.php');
+                if (DB::table('migrations')->where('migration', $name)->where('batch', 0)->exists()) {
+                    throw new \RuntimeException("Rollback padanan historis ditolak untuk $name.");
+                }
             });
-
-            // 2. Logika Default (Fallback)
-            $appName = $settings['app_name'] ?? config('app.name');
-            $appPerusahaan = $settings['app_perusahaan'] ?? 'Nama Perusahaan Default';
-            $appAlamat = $settings['app_alamat'] ?? 'Alamat Default';
-            $appKeuangan = $settings['app_keuangan'] ?? 'Nama Manajer Keuangan Default';
-
-            $logoFilename = !empty($settings['app_logo'])
-                ? 'storage/' . $settings['app_logo']
-                : config('app.default_logo', 'assets/img/logo-default.png');
-
-            // Versi URL untuk Web Browser
-            $appLogoUrl = asset($logoFilename);
-
-            // Versi PATH untuk PDF
-            $appLogoPath = public_path($logoFilename);
-
-            // --- PERBAIKAN DI SINI: Cek file_exists SEBELUM file_get_contents ---
-            // file_exists() otomatis mengembalikan false jika symlink rusak/corrupt
-            if (!file_exists($appLogoPath) || is_dir($appLogoPath)) {
-                $appLogoPath = public_path('assets/img/no-image.png'); // Pastikan file fallback ini ada
-            }
-
-            // Ambil data base64 dengan aman setelah path dipastikan valid
-            $base64 = '';
-            if (file_exists($appLogoPath)) {
-                $type = pathinfo($appLogoPath, PATHINFO_EXTENSION);
-                $data = file_get_contents($appLogoPath);
-                $base64 = 'data:image/' . $type . ';base64,' . base64_encode($data);
-            }
-
-            $appFavicon = !empty($settings['app_favicon'])
-                ? asset('storage/' . $settings['app_favicon'])
-                : asset(config('app.default_favicon', 'assets/img/favicon-default.png'));
-
-            // 3. Bagikan variabel ke SEMUA view
-            View::share([
-                'global_app_name' => $appName,
-                'global_app_perusahaan' => $appPerusahaan,
-                'global_app_alamat' => $appAlamat,
-                'global_app_logo' => $appLogoUrl,
-                'global_app_logo_base64' => $base64,
-                'global_app_favicon' => $appFavicon,
-                'global_app_keuangan' => $appKeuangan,
-            ]);
         }
+
+        foreach (CompanyIdentity::DOCUMENTS as $document) {
+            $document::created([CompanyIdentity::class, 'issued']);
+        }
+
+        $identity = Schema::hasTable('settings') ? CompanyIdentity::current() : [];
+        View::share([
+            'global_app_name' => $identity['app_name'] ?? config('app.name'),
+            'global_app_perusahaan' => $identity['app_perusahaan'] ?? null,
+            'global_app_logo' => asset(! empty($identity['app_logo']) ? 'storage/'.$identity['app_logo'] : 'images/cgm.png'),
+            'global_app_favicon' => asset(! empty($identity['app_favicon']) ? 'storage/'.$identity['app_favicon'] : 'images/sawit.svg'),
+        ]);
     }
 }

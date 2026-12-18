@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Customer;
 use App\Models\KasBesar;
+use App\Services\CashReport;
 use App\Models\Supplier;
 use App\Models\KasSupplier;
 use App\Models\InvoiceTagihan;
@@ -26,34 +27,30 @@ class RekapController extends Controller
         ]);
     }
 
-    public function kas_besar(Request $request)
+    private function period(Request $request): array
     {
-        $kas = new KasBesar;
+        $month = $request->route('bulan') ?? $request->input('bulan', now()->month);
+        $year = $request->route('tahun') ?? $request->input('tahun', now()->year);
+        abort_unless(is_scalar($month) && is_scalar($year) && preg_match('/^(0?[1-9]|1[0-2])$/D', $month)
+            && preg_match('/^[1-9][0-9]{3}$/D', $year), 422);
 
-        $bulan = $request->bulan ?? date('m');
-        $tahun = $request->tahun ?? date('Y');
+        return [(int) $year, (int) $month];
+    }
 
-        $dataTahun = $kas->dataTahun();
+    public function kas_besar(Request $request, CashReport $report)
+    {
+        [$year, $month] = $this->period($request);
+        $page = max(1, $request->integer('page', 1));
+        $result = $report->month($year, $month, $page, $page > 1 ? $request->integer('through') : null);
+        if ($request->expectsJson()) {
+            return response()->json([
+                'rows' => view('rekap.kas-besar.rows', $result)->render(),
+                'more' => $result['data']->hasMorePages(),
+            ]);
+        }
 
-        $data = $kas->kasBesarNow($bulan, $tahun);
-
-        $bulanSebelumnya = $bulan - 1;
-        $bulanSebelumnya = $bulanSebelumnya == 0 ? 12 : $bulanSebelumnya;
-        $tahunSebelumnya = $bulanSebelumnya == 12 ? $tahun - 1 : $tahun;
-        $stringBulan = Carbon::createFromDate($tahun, $bulanSebelumnya)->locale('id')->monthName;
-        $stringBulanNow = Carbon::createFromDate($tahun, $bulan)->locale('id')->monthName;
-
-        $dataSebelumnya = $kas->lastKasBesarByMonth($bulanSebelumnya, $tahunSebelumnya);
-
-        return view('rekap.kas-besar.index', [
-            'data' => $data,
-            'dataTahun' => $dataTahun,
-            'dataSebelumnya' => $dataSebelumnya,
-            'stringBulan' => $stringBulan,
-            'tahun' => $tahun,
-            'tahunSebelumnya' => $tahunSebelumnya,
-            'bulan' => $bulan,
-            'stringBulanNow' => $stringBulanNow,
+        return view('rekap.kas-besar.index', $result + [
+            'years' => range(max(now()->year, $year), min($year, (int) substr(KasBesar::min('tanggal') ?? today()->toDateString(), 0, 4))),
         ]);
     }
 
@@ -131,36 +128,12 @@ class RekapController extends Controller
         return $pdf->stream('Detail Pembayaran '.$supplier->nama.'.pdf');
     }
 
-    public function kas_besar_print(Request $request)
+    public function kas_besar_print(Request $request, CashReport $report)
     {
-        $kas = new KasBesar;
-
-        $bulan = $request->bulan ?? date('m');
-        $tahun = $request->tahun ?? date('Y');
-
-        $dataTahun = $kas->dataTahun();
-
-        $data = $kas->kasBesarNow($bulan, $tahun);
-
-        $bulanSebelumnya = $bulan - 1;
-        $bulanSebelumnya = $bulanSebelumnya == 0 ? 12 : $bulanSebelumnya;
-        $tahunSebelumnya = $bulanSebelumnya == 12 ? $tahun - 1 : $tahun;
-        $stringBulan = Carbon::createFromDate($tahun, $bulanSebelumnya)->locale('id')->monthName;
-        $stringBulanNow = Carbon::createFromDate($tahun, $bulan)->locale('id')->monthName;
-
-        $dataSebelumnya = $kas->lastKasBesarByMonth($bulanSebelumnya, $tahunSebelumnya);
-
-        $pdf = PDF::loadview('rekap.kas-besar.pdf', [
-            'data' => $data,
-            'dataSebelumnya' => $dataSebelumnya,
-            'stringBulan' => $stringBulan,
-            'tahun' => $tahun,
-            'tahunSebelumnya' => $tahunSebelumnya,
-            'bulan' => $bulan,
-            'stringBulanNow' => $stringBulanNow,
-        ])->setPaper('a4', 'landscape');
-
-        return $pdf->stream('Rekap Kas Besar '.$stringBulanNow.' '.$tahun.'.pdf');
+        [$year, $month] = $this->period($request);
+        $result = $report->month($year, $month);
+        return Pdf::loadView('rekap.kas-besar.pdf', $result)->setPaper('a4', 'landscape')
+            ->stream('Rekap Kas Besar '.$result['stringBulanNow'].' '.$year.'.pdf');
     }
 
     public function rekap_invoice(Customer $customer, Request $request)

@@ -8,7 +8,7 @@
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            <form action="{{route('legalitas.store')}}" method="post" enctype="multipart/form-data" id="createForm">
+            <form data-confirm="" action="{{route('legalitas.store')}}" method="post" enctype="multipart/form-data" id="createForm">
                 @csrf
                 <div class="modal-body">
                     <div class="row">
@@ -27,17 +27,17 @@
                                 <input type="text" class="form-control" name="nama" id="nama" required>
                             </div>
                             <div class="mb-3">
-                                <label for="file" class="form-label">File <span class="text-danger">(Max 5Mb!)</span></label>
-                                <input type="file" class="form-control" name="file" id="file" required>
+                                <label for="file" class="form-label">File <span class="text-danger">PDF, maksimal {{ \App\Support\Upload::limit('pdf') }}</span></label>
+                                <input type="file" accept="application/pdf" class="form-control" name="file" id="file" required>
                             </div>
                             <div class="mb-3">
                                 <label class="btn btn-primary active">
-                                    <input type="checkbox" class="me-2" name="apa_expired" id="apa_expired" autocomplete="off" onclick="checkApaExpired()" />
+                                    <input type="checkbox" class="me-2" name="apa_expired" id="apa_expired" autocomplete="off"  />
                                     Apakah dokumen memiliki masa berlaku?
                                 </label>
                             </div>
                             <div class="mb-3" id="tgl_ex" style="display: none;">
-                                <label for="tanggal_expired" class="form-label">Tanggal Expired</label>
+                                <label for="tanggal_expired" class="form-label">Tanggal kedaluwarsa</label>
                                 <input type="text" readonly class="form-control" name="tanggal_expired" id="tanggal_expired">
                             </div>
                         </div>
@@ -53,31 +53,3 @@
         </div>
     </div>
 </div>
-@push('css')
-<link href="{{asset('assets/js/flatpickr/flatpickr.min.css')}}" rel="stylesheet">
-@endpush
-@push('js')
-<script src="{{asset('assets/js/flatpickr/flatpickr.js')}}"></script>
-    <script>
-        function checkApaExpired() {
-        var checkBox = document.getElementById("apa_expired");
-        var tgl_ex = document.getElementById("tgl_ex");
-        var tanggalExpired = document.getElementById("tanggal_expired");
-
-        if (checkBox.checked) {
-            tgl_ex.style.display = "block";
-            tanggalExpired.flatpickr({
-                enableTime: false,
-                dateFormat: "d-m-Y",
-            });
-            // make tanggal_expired required
-            tanggalExpired.required = true;
-        } else {
-            tgl_ex.style.display = "none";
-            tanggalExpired.value = '';
-            // make tanggal_expired not required
-            tanggalExpired.required = false;
-        }
-    }
-    </script>
-@endpush

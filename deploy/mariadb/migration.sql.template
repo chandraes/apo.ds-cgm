@@ -1,0 +1,10 @@
+-- DBA only. Use a new temporary account, restricted to local connections.
+-- Escape underscores in schema-wide grant patterns only.
+GRANT SELECT, TRIGGER ON `{{TARGET_PATTERN}}`.* TO '{{ACCOUNT}}'@'localhost';
+GRANT SELECT, TRIGGER ON `{{REFERENCE_PATTERN}}`.* TO '{{ACCOUNT}}'@'localhost';
+GRANT SELECT (db) ON mysql.proc TO '{{ACCOUNT}}'@'localhost';
+GRANT SELECT (db) ON mysql.event TO '{{ACCOUNT}}'@'localhost';
+GRANT INSERT ON `{{TARGET}}`.migrations TO '{{ACCOUNT}}'@'localhost';
+GRANT CREATE, ALTER, INDEX ON `{{TARGET}}`.settings TO '{{ACCOUNT}}'@'localhost';
+GRANT CREATE, ALTER, INDEX ON `{{TARGET}}`.identity_changes TO '{{ACCOUNT}}'@'localhost';
+GRANT CREATE, ALTER, INDEX ON `{{TARGET}}`.document_identities TO '{{ACCOUNT}}'@'localhost';

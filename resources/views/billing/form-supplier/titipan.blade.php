@@ -7,7 +7,7 @@
         </div>
     </div>
     @include('swal')
-    <form action="{{route('form-supplier.titipan-store')}}" method="post" id="masukForm">
+    <form action="{{route('form-supplier.titipan-store')}}" method="post" id="masukForm" data-confirm="Simpan titipan supplier?">
         @csrf
         <div class="row">
             <div class="col-md-2 mb-3">
@@ -26,7 +26,7 @@
             <div class="col-md-4 mb-3">
                 <div class="mb-3">
                     <label for="supplier_id" class="form-label">Supplier</label>
-                    <select class="form-select" name="supplier_id" id="supplier_id" onchange="funRek()" required>
+                    <select class="form-select" name="supplier_id" id="supplier_id" required>
                         <option value="">-- Pilih Supplier -- </option>
                         @foreach ($data as $d)
                             <option value="{{$d->id}}">{{$d->nama}} ({{$d->nickname}})</option>
@@ -40,7 +40,7 @@
                     <span class="input-group-text" id="basic-addon1">Rp</span>
                     <input type="text" class="form-control @if ($errors->has('nominal_transaksi'))
                     is-invalid
-                @endif" name="nominal_transaksi" id="nominal_transaksi" required data-thousands="." >
+                @endif" inputmode="numeric" id="nominal_transaksi" required data-thousands="." >
                   </div>
                 @if ($errors->has('nominal_transaksi'))
                 <div class="invalid-feedback">
@@ -85,73 +85,63 @@
         </div>
 
         <div class="d-grid gap-3 mt-3">
-            <button class="btn btn-success" type="submit">Simpan</button>
+            <input type="hidden" name="nominal_transaksi" id="nominalRaw">
+            <div id="rekeningStatus" class="small" role="status"></div>
+            <button class="btn btn-success" disabled type="submit">Simpan</button>
             <a href="{{route('billing')}}" class="btn btn-secondary" type="button">Batal</a>
           </div>
     </form>
 </div>
 @endsection
+@push('css')
+<link rel="stylesheet" href="{{asset('assets/css/select2.css')}}">
+@endpush
 @push('js')
     <script src="{{asset('assets/js/cleave.min.js')}}"></script>
     {{-- select2 --}}
     <script src="{{asset('assets/plugins/select2/select2.full.min.js')}}"></script>
     <script>
          var nominal = new Cleave('#nominal_transaksi', {
-            numeral: true,
+            numeral: true, numeralDecimalScale: 0, numeralPositiveOnly: true,
             numeralThousandsGroupStyle: 'thousand',
             numeralDecimalMark: ',',
             delimiter: '.'
         });
 
-        function funRek(){
-            var supplier_id = document.getElementById('supplier_id').value;
-
-            if(supplier_id == ''){
-                $('#transfer_ke').val('');
-                $('#bank').val('');
-                $('#no_rekening').val('');
-                return;
-            } else {
-                // 1. Buat URL dengan placeholder ':id'
-                var url = "{{ route('form-supplier.get-rek-supplier', ':id') }}";
-
-                // 2. Ganti placeholder ':id' dengan variabel supplier_id dari JS
-                url = url.replace(':id', supplier_id);
-
-                $.ajax({
-                    url: url, // Gunakan variabel url yang sudah dimodifikasi
-                    type: "GET",
-                    dataType: "JSON",
-                    success: function(data){
-                        $('#transfer_ke').val(data.nama_rek);
-                        $('#bank').val(data.bank);
-                        $('#no_rekening').val(data.no_rek);
-                    },
-                    error: function() {
-                        alert('Gagal mengambil data rekening');
+        const form = document.getElementById('masukForm');
+        const supplier = $('#supplier_id').select2({width: '100%'});
+        const button = form.querySelector('[type="submit"]');
+        let pending;
+        supplier.on('change', function () {
+            const id = this.value;
+            pending?.abort();
+            button.disabled = true;
+            $('#transfer_ke,#bank,#no_rekening').val('');
+            $('#rekeningStatus').text(id ? 'Memuat rekening…' : '');
+            if (!id) return;
+            pending = $.getJSON(@js(route('form-supplier.get-rek-supplier', '__supplier__')).replace('__supplier__', encodeURIComponent(id)))
+                .done(data => {
+                    if (id !== this.value) return;
+                    $('#transfer_ke').val(data.nama_rek);
+                    $('#bank').val(data.bank);
+                    $('#no_rekening').val(data.no_rek);
+                    $('#rekeningStatus').text('');
+                    button.disabled = false;
+                }).fail((_, reason) => {
+                    if (reason !== 'abort') {
+                        $('#rekeningStatus').text('Pilih ulang supplier untuk mencoba lagi.');
+                        Swal.fire({icon:'error', text:'Rekening supplier tidak dapat dimuat.'});
                     }
                 });
+        });
+        form.addEventListener('submit', event => {
+            if (button.disabled) {
+                event.preventDefault();
+                event.stopPropagation();
+                return;
             }
-        }
-
-
-        // masukForm on submit, sweetalert confirm
-        $('#masukForm').submit(function(e){
-            e.preventDefault();
-            Swal.fire({
-                title: 'Apakah data sudah benar?',
-                text: "Pastikan data sudah benar sebelum disimpan!",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Ya, simpan!'
-                }).then((result) => {
-                if (result.isConfirmed) {
-                    $('#spinner').show();
-                    this.submit();
-                }
-            })
+            document.getElementById('nominalRaw').value = nominal.getRawValue();
+            form.dataset.detail = supplier.find(':selected').text() + ' · Rp' + document.getElementById('nominal_transaksi').value;
         });
     </script>
 @endpush

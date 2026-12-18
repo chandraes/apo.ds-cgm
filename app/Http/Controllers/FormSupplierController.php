@@ -15,7 +15,7 @@ class FormSupplierController extends Controller
 
     public function getRekSupplier($id)
     {
-        $supplier = Supplier::find($id);
+        $supplier = Supplier::findOrFail($id);
 
         $data = [
             'nama_rek' => $supplier->nama_rek,
@@ -47,12 +47,12 @@ class FormSupplierController extends Controller
     {
         $data = $request->validate([
             'supplier_id' => 'required|exists:suppliers,id',
-            'nominal_transaksi' => 'required',
+            'nominal_transaksi' => 'required|integer|min:1',
         ]);
 
         $supplier = Supplier::find($data['supplier_id']);
 
-        $data['nominal_transaksi'] = str_replace('.', '', $data['nominal_transaksi']);
+        $data['nominal_transaksi'] = (int) $data['nominal_transaksi'];
 
         $kasBesar = new KasBesar();
         $lastKasBesar = $kasBesar->lastKasBesar();

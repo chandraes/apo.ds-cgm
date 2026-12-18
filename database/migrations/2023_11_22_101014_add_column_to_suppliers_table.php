@@ -12,7 +12,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('suppliers', function (Blueprint $table) {
-            $table->float('persen_profit')->after('id')->nullable();
+            // Pertahankan presisi skema MariaDB lama saat instalasi baru di Laravel 12.
+            $table->rawColumn('persen_profit', 'double(8,2)')->after('id')->nullable();
         });
 
         Schema::table('transaksis', function (Blueprint $table) {

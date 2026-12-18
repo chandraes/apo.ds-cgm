@@ -47,7 +47,7 @@
                     {{-- <td class="text-center align-middle">{{ $d->id_tanggal_expired }}</td> --}}
                     <td class="text-center align-middle">
                         <div class="d-flex justify-content-center flex-wrap gap-3">
-                            <a class="btn btn-primary btn-sm" href="{{ asset($d->file) }}" target="_blank">View <i class="ms-2 fa fa-file"></i></a>
+                            <a class="btn btn-primary btn-sm" href="{{ \App\Services\PrivateDocument::url($d->file) }}" target="_blank">View <i class="ms-2 fa fa-file"></i></a>
                             <button class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#kirimWaModal" onclick="kirimWa({{ $d }})">Kirim Whatsapp <i class="ms-2 fa fa-whatsapp"></i></button>
                             {{-- <button class="btn btn-warning btn-sm" data-bs-toggle="modal" data-bs-target="#modalEdit" onclick="editFun({{ $d }})">Edit <i class="ms-2 fa fa-edit"></i></button> --}}
                             <form action="{{ route('company-profile.destroy', $d) }}" method="post" class="d-inline">

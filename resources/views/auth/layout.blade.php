@@ -8,12 +8,12 @@
 		<meta http-equiv="X-UA-Compatible" content="IE=edge">
 
 		<!-- FAVICON -->
-		<link rel="shortcut icon" type="image/x-icon" href="{{asset('images/sawit.svg')}}" />
+		<link rel="shortcut icon" type="image/x-icon" href="{{ $global_app_favicon }}" />
 
          <!-- CSRF Token -->
         <meta name="csrf-token" content="{{ csrf_token() }}">
 		<!-- TITLE -->
-		<title>{{ config('app.name', 'Laravel') }}</title>
+		<title>{{ $global_app_name }}</title>
 
 
 		<!-- STYLE CSS -->

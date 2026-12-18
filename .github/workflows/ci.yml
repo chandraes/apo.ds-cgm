@@ -1,0 +1,65 @@
+name: Laravel CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, integration/cgm-sawit-20261217]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Vite, migrations and PHPUnit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_RANDOM_ROOT_PASSWORD: '1'
+          MARIADB_DATABASE: sawit_test
+          MARIADB_USER: sawit_test
+          MARIADB_PASSWORD: ephemeral-test-only
+        ports:
+          - 3306/tcp
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=15
+    env:
+      APP_ENV: testing
+      APP_URL: https://sawit.test
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_DATABASE: sawit_test
+      DB_USERNAME: sawit_test
+      DB_PASSWORD: ephemeral-test-only
+      SESSION_DRIVER: array
+      CACHE_DRIVER: array
+      MAIL_MAILER: array
+      QUEUE_CONNECTION: sync
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_mysql, gd, zip, intl
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Configure temporary test environment
+        run: |
+          echo "DB_PORT=${{ job.services.mariadb.ports[3306] }}" >> "$GITHUB_ENV"
+          echo "APP_KEY=base64:$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: npm ci --ignore-scripts --no-audit
+      - run: npm run build
+      - run: test -s public/build/manifest.json
+      - run: php artisan migrate --no-interaction
+      - run: php vendor/bin/phpunit --fail-on-empty-test-suite

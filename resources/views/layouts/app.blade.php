@@ -39,14 +39,9 @@
     <div id="app">
         <nav class="navbar navbar-expand-md navbar-light bg-warning bg-gradient shadow-sm">
             <div class="container">
-                <a class="navbar-brand" href="{{ url('/') }}">
-
-                       @if ($global_app_logo)
-                    <h3><img src="{{ $global_app_logo }}" alt="{{ $global_app_name }}" class="img-responsive" width="50"> {{ $global_app_name }}</h3>
-                    @else
-                    <h3>{{ $global_app_name }}</h3>
-                    @endif
-
+                <a class="navbar-brand d-flex align-items-center gap-2 text-wrap" style="max-width:calc(100% - 80px)" href="{{ url('/') }}">
+                    <img src="{{ $global_app_logo }}" alt="" width="42" height="42" style="object-fit:contain">
+                    <span class="fw-semibold text-break">{{ $global_app_name }}</span>
                 </a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse"
                     data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent"

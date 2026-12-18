@@ -18,6 +18,9 @@ Route::get('/', function () {
     return redirect('/login')->with('status', 'Please login to continue.');
 });
 
+Route::get('/documents/open/{path}', \App\Http\Controllers\DocumentAccessController::class)
+    ->where('path', '.*')->middleware('signed')->name('documents.open');
+
 Auth::routes([
     'register' => false,
 ]);
