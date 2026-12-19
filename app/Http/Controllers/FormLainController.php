@@ -2,12 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Rekening;
+use App\Models\GroupWa;
+use App\Models\InvoicePpn;
 use App\Models\KasBesar;
 use App\Models\KasSupplier;
+use App\Models\Rekening;
 use App\Models\Transaksi;
-use App\Models\InvoicePpn;
-use App\Models\GroupWa;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -18,7 +18,7 @@ class FormLainController extends Controller
         $rekening = Rekening::where('untuk', 'kas-besar')->first();
 
         return view('billing.lain-lain.masuk', [
-            'rekening' => $rekening
+            'rekening' => $rekening,
         ]);
     }
 
@@ -57,33 +57,33 @@ class FormLainController extends Controller
         $totalTagihan = $transaksi->totalTagihan()->sum('total_tagihan');
         $totalTitipan = $kasSupplier->saldoTitipan() ?? 0;
 
-        $total_profit_bulan = ($totalTitipan+$totalTagihan+$last)-($modalInvestor+$totalPpn);
+        $total_profit_bulan = ($totalTitipan + $totalTagihan + $last) - ($modalInvestor + $totalPpn);
 
         $dbWa = new GroupWa;
 
         $group = $dbWa->where('untuk', 'kas-besar')->first();
 
-        $pesan ="🔵🔵🔵🔵🔵🔵🔵🔵🔵\n".
+        $pesan = "🔵🔵🔵🔵🔵🔵🔵🔵🔵\n".
                 "*Form Lain2 (Dana Masuk)*\n".
                 "🔵🔵🔵🔵🔵🔵🔵🔵🔵\n\n".
-                "Uraian :  ".$data['uraian']."\n".
-                "Nilai :  *Rp. ".number_format($data['nominal_transaksi'], 0, ',', '.')."*\n\n".
+                'Uraian :  '.$data['uraian']."\n".
+                'Nilai :  *Rp. '.number_format($data['nominal_transaksi'], 0, ',', '.')."*\n\n".
                 "Ditransfer ke rek:\n\n".
-                "Bank      : ".$data['bank']."\n".
-                "Nama    : ".$data['nama_rek']."\n".
-                "No. Rek : ".$data['no_rek']."\n\n".
+                'Bank      : '.$data['bank']."\n".
+                'Nama    : '.$data['nama_rek']."\n".
+                'No. Rek : '.$data['no_rek']."\n\n".
                 "==========================\n".
                 "Sisa Saldo Kas Besar : \n".
-                "Rp. ".number_format($store->saldo, 0, ',', '.')."\n\n".
-                "Total Profit Saat Ini :" ."\n".
-                "Rp. ".number_format($total_profit_bulan, 0,',','.')."\n\n".
+                'Rp. '.number_format($store->saldo, 0, ',', '.')."\n\n".
+                'Total Profit Saat Ini :'."\n".
+                'Rp. '.number_format($total_profit_bulan, 0, ',', '.')."\n\n".
                 "Total PPN Belum Disetor : \n".
-                "Rp. ".number_format($totalPpn, 0, ',', '.')."\n\n".
+                'Rp. '.number_format($totalPpn, 0, ',', '.')."\n\n".
                 "Total Modal Investor : \n".
-                "Rp. ".number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
+                'Rp. '.number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
                 "Terima kasih 🙏🙏🙏\n";
 
-        $send = $dbWa->sendWa($group->nama_group, $pesan);
+        $send = $group->sendWa($group->nama_group, $pesan);
 
         DB::commit();
 
@@ -129,33 +129,33 @@ class FormLainController extends Controller
         $totalTagihan = $transaksi->totalTagihan()->sum('total_tagihan');
         $totalTitipan = $kasSupplier->saldoTitipan() ?? 0;
 
-        $total_profit_bulan = ($totalTitipan+$totalTagihan+$last)-($modalInvestor+$totalPpn);
+        $total_profit_bulan = ($totalTitipan + $totalTagihan + $last) - ($modalInvestor + $totalPpn);
 
         $dbWa = new GroupWa;
 
         $group = $dbWa->where('untuk', 'kas-besar')->first();
 
-        $pesan ="🔴🔴🔴🔴🔴🔴🔴🔴🔴\n".
+        $pesan = "🔴🔴🔴🔴🔴🔴🔴🔴🔴\n".
                 "*Form Lain2 (Dana Keluar)*\n".
                  "🔴🔴🔴🔴🔴🔴🔴🔴🔴\n\n".
-                 "Uraian :  ".$data['uraian']."\n".
-                 "Nilai :  *Rp. ".number_format($data['nominal_transaksi'], 0, ',', '.')."*\n\n".
+                 'Uraian :  '.$data['uraian']."\n".
+                 'Nilai :  *Rp. '.number_format($data['nominal_transaksi'], 0, ',', '.')."*\n\n".
                  "Ditransfer ke rek:\n\n".
-                "Bank      : ".$data['bank']."\n".
-                "Nama    : ".$data['nama_rek']."\n".
-                "No. Rek : ".$data['no_rek']."\n\n".
+                'Bank      : '.$data['bank']."\n".
+                'Nama    : '.$data['nama_rek']."\n".
+                'No. Rek : '.$data['no_rek']."\n\n".
                 "==========================\n".
                 "Sisa Saldo Kas Besar : \n".
-                "Rp. ".number_format($store->saldo, 0, ',', '.')."\n\n".
-                "Total Profit Saat Ini :" ."\n".
-                "Rp. ".number_format($total_profit_bulan, 0,',','.')."\n\n".
+                'Rp. '.number_format($store->saldo, 0, ',', '.')."\n\n".
+                'Total Profit Saat Ini :'."\n".
+                'Rp. '.number_format($total_profit_bulan, 0, ',', '.')."\n\n".
                 "Total PPN Belum Disetor : \n".
-                "Rp. ".number_format($totalPpn, 0, ',', '.')."\n\n".
+                'Rp. '.number_format($totalPpn, 0, ',', '.')."\n\n".
                 "Total Modal Investor : \n".
-                "Rp. ".number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
+                'Rp. '.number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
                 "Terima kasih 🙏🙏🙏\n";
 
-        $send = $dbWa->sendWa($group->nama_group, $pesan);
+        $send = $group->sendWa($group->nama_group, $pesan);
 
         DB::commit();
 

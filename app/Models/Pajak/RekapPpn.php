@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 class RekapPpn extends Model
 {
     use HasFactory;
+
     protected $guarded = ['id'];
 
     protected $appends = ['tanggal', 'nf_nominal', 'nf_saldo'];
@@ -19,12 +20,14 @@ class RekapPpn extends Model
     public function generateMasukanId()
     {
         $id = $this->max('masukan_id') + 1;
+
         return $id;
     }
 
     public function generateKeluaranId()
     {
         $id = $this->max('keluaran_id') + 1;
+
         return $id;
     }
 
@@ -45,10 +48,10 @@ class RekapPpn extends Model
             ->orderBy('id', 'desc')
             ->first();
 
-        if (!$data) {
+        if (! $data) {
             $data = $this->where('created_at', '<', Carbon::create($year, $month, 1))
-                    ->orderBy('id', 'desc')
-                    ->first();
+                ->orderBy('id', 'desc')
+                ->first();
         }
 
         return $data;
@@ -86,7 +89,7 @@ class RekapPpn extends Model
 
     public function keranjang_masukan_lanjut()
     {
-        $db = new PpnMasukan();
+        $db = new PpnMasukan;
 
         $data = $db->where('is_keranjang', 1)->where('is_finish', 0)->get();
 
@@ -124,19 +127,19 @@ class RekapPpn extends Model
             ];
 
         } catch (\Throwable $th) {
-            //throw $th;
+            // throw $th;
             DB::rollBack();
 
             return [
                 'status' => 'error',
-                'message' => 'Gagal menyimpan data. '. $th->getMessage(),
+                'message' => 'Gagal menyimpan data. '.$th->getMessage(),
             ];
         }
     }
 
     public function keranjang_keluaran_lanjut($penyesuaian = 0)
     {
-        $db = new PpnKeluaran();
+        $db = new PpnKeluaran;
 
         $data = $db->where('is_keranjang', 1)->where('is_finish', 0)->get();
 
@@ -147,7 +150,7 @@ class RekapPpn extends Model
         try {
             DB::beginTransaction();
 
-            $dbKasBesar = new KasBesar();
+            $dbKasBesar = new KasBesar;
             $waState = 0;
 
             $create = $this->create([
@@ -196,17 +199,17 @@ class RekapPpn extends Model
                 $pesan = "🔴🔴🔴🔴🔴🔴🔴🔴🔴\n".
                         "*Form PPN*\n".
                         "🔴🔴🔴🔴🔴🔴🔴🔴🔴\n\n".
-                        "Uraian : ".$store->uraian."\n".
-                        "Nilai :  *Rp. ".number_format($store->nominal_transaksi, 0, ',', '.')."*\n\n".
+                        'Uraian : '.$store->uraian."\n".
+                        'Nilai :  *Rp. '.number_format($store->nominal_transaksi, 0, ',', '.')."*\n\n".
                         "Ditransfer ke rek:\n\n".
-                        "Bank      : ".$store->bank."\n".
-                        "Nama    : ".$store->nama_rek."\n".
-                        "No. Rek : ".$store->no_rek."\n\n".
+                        'Bank      : '.$store->bank."\n".
+                        'Nama    : '.$store->nama_rek."\n".
+                        'No. Rek : '.$store->no_rek."\n\n".
                         "==========================\n".
                         "Sisa Saldo Kas Besar: \n".
-                        "Rp. ".number_format($store->saldo, 0, ',', '.')."\n\n".
+                        'Rp. '.number_format($store->saldo, 0, ',', '.')."\n\n".
                         "Total Modal Investor : \n".
-                        "Rp. ".number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
+                        'Rp. '.number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
                         "Terima kasih 🙏🙏🙏\n";
 
             }
@@ -227,9 +230,8 @@ class RekapPpn extends Model
             DB::commit();
 
             if ($waState == 1) {
-                $dbGroup = new GroupWa();
-                $tujuan = $dbGroup->where('untuk', 'kas-besar')->first()->nama_group;
-                $dbGroup->sendWa($tujuan, $pesan);
+                $group = GroupWa::where('untuk', 'kas-besar')->first();
+                $group->sendWa($group->nama_group, $pesan);
             }
 
             return [
@@ -238,12 +240,12 @@ class RekapPpn extends Model
             ];
 
         } catch (\Throwable $th) {
-            //throw $th;
+            // throw $th;
             DB::rollBack();
 
             return [
                 'status' => 'error',
-                'message' => 'Gagal menyimpan data. '. $th->getMessage(),
+                'message' => 'Gagal menyimpan data. '.$th->getMessage(),
             ];
         }
     }

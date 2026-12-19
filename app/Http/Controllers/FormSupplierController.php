@@ -2,17 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\KasSupplier;
-use App\Models\Supplier;
-use App\Models\Rekening;
-use App\Models\KasBesar;
 use App\Models\GroupWa;
+use App\Models\KasBesar;
+use App\Models\KasSupplier;
+use App\Models\Rekening;
+use App\Models\Supplier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class FormSupplierController extends Controller
 {
-
     public function getRekSupplier($id)
     {
         $supplier = Supplier::findOrFail($id);
@@ -30,11 +29,11 @@ class FormSupplierController extends Controller
     {
         $data = Supplier::select('id', 'nama', 'nickname')->get();
 
-        if($data->count() == 0) {
+        if ($data->count() == 0) {
             return redirect()->back()->with('error', 'Data Supplier Kosong');
         }
 
-        $kas = new KasBesar();
+        $kas = new KasBesar;
         $nomor = $kas->nomorTitipan();
 
         return view('billing.form-supplier.titipan', [
@@ -54,7 +53,7 @@ class FormSupplierController extends Controller
 
         $data['nominal_transaksi'] = (int) $data['nominal_transaksi'];
 
-        $kasBesar = new KasBesar();
+        $kasBesar = new KasBesar;
         $lastKasBesar = $kasBesar->lastKasBesar();
 
         if ($lastKasBesar == null || $lastKasBesar->saldo < $data['nominal_transaksi']) {
@@ -72,7 +71,7 @@ class FormSupplierController extends Controller
         $kas['saldo'] = $lastKasBesar->saldo - $data['nominal_transaksi'];
         $kas['modal_investor_terakhir'] = $lastKasBesar->modal_investor_terakhir;
 
-        $kasSupplier = new KasSupplier();
+        $kasSupplier = new KasSupplier;
 
         $lastSupplier = $kasSupplier->lastKasSupplier($data['supplier_id']);
 
@@ -95,26 +94,26 @@ class FormSupplierController extends Controller
 
         $group = $dbWa->where('untuk', 'kas-besar')->first();
 
-        $pesan =    "🔴🔴🔴🔴🔴🔴🔴🔴🔴\n".
+        $pesan = "🔴🔴🔴🔴🔴🔴🔴🔴🔴\n".
                     "*Form Titipan Supplier*\n".
                     "🔴🔴🔴🔴🔴🔴🔴🔴🔴\n\n".
-                    "*T".str_pad($store->nomor_titipan, 2, '0', STR_PAD_LEFT)."*\n\n".
-                    "Supplier : *".$supplier->nama."*\n\n".
-                    "Nilai :  *Rp. ".number_format($data['nominal_transaksi'], 0, ',', '.')."*\n\n".
+                    '*T'.str_pad($store->nomor_titipan, 2, '0', STR_PAD_LEFT)."*\n\n".
+                    'Supplier : *'.$supplier->nama."*\n\n".
+                    'Nilai :  *Rp. '.number_format($data['nominal_transaksi'], 0, ',', '.')."*\n\n".
                     "Ditransfer ke rek:\n\n".
-                    "Bank      : ".$kas['bank']."\n".
-                    "Nama    : ".$kas['nama_rek']."\n".
-                    "No. Rek : ".$kas['no_rek']."\n\n".
+                    'Bank      : '.$kas['bank']."\n".
+                    'Nama    : '.$kas['nama_rek']."\n".
+                    'No. Rek : '.$kas['no_rek']."\n\n".
                     "==========================\n".
                     "Sisa Kas Supplier : \n".
-                    "Rp. ".number_format($store2->saldo, 0, ',', '.')."\n\n".
+                    'Rp. '.number_format($store2->saldo, 0, ',', '.')."\n\n".
                     "Sisa Saldo Kas Besar : \n".
-                    "Rp. ".number_format($store->saldo, 0, ',', '.')."\n\n".
+                    'Rp. '.number_format($store->saldo, 0, ',', '.')."\n\n".
                     "Total Modal Investor : \n".
-                    "Rp. ".number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
+                    'Rp. '.number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
                     "Terima kasih 🙏🙏🙏\n";
 
-        $send = $dbWa->sendWa($group->nama_group, $pesan);
+        $send = $group->sendWa($group->nama_group, $pesan);
 
         DB::commit();
 
@@ -142,8 +141,8 @@ class FormSupplierController extends Controller
 
         $data['nominal_transaksi'] = str_replace('.', '', $data['nominal_transaksi']);
 
-        $kasSupplier = new KasSupplier();
-        $kasBesar = new KasBesar();
+        $kasSupplier = new KasSupplier;
+        $kasBesar = new KasBesar;
         $supplier = Supplier::find($data['supplier_id']);
 
         $lastKasSupplier = $kasSupplier->lastKasSupplier($data['supplier_id']);
@@ -165,25 +164,25 @@ class FormSupplierController extends Controller
 
         $group = $dbWa->where('untuk', 'kas-besar')->first();
 
-        $pesan =    "🔵🔵🔵🔵🔵🔵🔵🔵🔵\n".
+        $pesan = "🔵🔵🔵🔵🔵🔵🔵🔵🔵\n".
                     "*Form Pengembalian Titipan*\n".
                     "🔵🔵🔵🔵🔵🔵🔵🔵🔵\n\n".
-                    "Supplier : ".$s->supplier->nama."\n\n".
-                    "Nilai :  *Rp. ".number_format($store->nominal_transaksi, 0, ',', '.')."*\n\n".
+                    'Supplier : '.$s->supplier->nama."\n\n".
+                    'Nilai :  *Rp. '.number_format($store->nominal_transaksi, 0, ',', '.')."*\n\n".
                     "Ditransfer ke rek:\n\n".
-                    "Bank      : ".$store->bank."\n".
-                    "Nama    : ".$store->nama_rek."\n".
-                    "No. Rek : ".$store->no_rek."\n\n".
+                    'Bank      : '.$store->bank."\n".
+                    'Nama    : '.$store->nama_rek."\n".
+                    'No. Rek : '.$store->no_rek."\n\n".
                     "==========================\n".
                     "Sisa Kas Supplier : \n".
-                    "Rp. ".number_format($s->saldo, 0, ',', '.')."\n\n".
+                    'Rp. '.number_format($s->saldo, 0, ',', '.')."\n\n".
                     "Sisa Saldo Kas Besar : \n".
-                    "Rp. ".number_format($store->saldo, 0, ',', '.')."\n\n".
+                    'Rp. '.number_format($store->saldo, 0, ',', '.')."\n\n".
                     "Total Modal Investor : \n".
-                    "Rp. ".number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
+                    'Rp. '.number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
                     "Terima kasih 🙏🙏🙏\n";
 
-        $send = $dbWa->sendWa($group->nama_group, $pesan);
+        $send = $group->sendWa($group->nama_group, $pesan);
 
         DB::commit();
 

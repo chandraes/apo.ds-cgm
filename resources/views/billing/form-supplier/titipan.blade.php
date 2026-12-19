@@ -94,7 +94,7 @@
 </div>
 @endsection
 @push('css')
-<link rel="stylesheet" href="{{asset('assets/css/select2.css')}}">
+<link rel="stylesheet" href="{{asset('assets/css/select2.css') }}?v=2">
 @endpush
 @push('js')
     <script src="{{asset('assets/js/cleave.min.js')}}"></script>

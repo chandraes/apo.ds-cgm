@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\DB;
 class InvoiceTagihan extends Model
 {
     use HasFactory;
+
     protected $guarded = [];
 
     public function invoiceTagihanDetail()
@@ -42,9 +43,9 @@ class InvoiceTagihan extends Model
     public function keranjang_cutoff($data, $customer_id)
     {
 
-        $db = new Transaksi();
-        $dbKas = new KasBesar();
-        $kasSupplier = new KasSupplier();
+        $db = new Transaksi;
+        $dbKas = new KasBesar;
+        $kasSupplier = new KasSupplier;
         $d = $db->notaTagihanKeranjang($customer_id);
         // dd($d);
         $penyesuaian = str_replace('.', '', $data['penyesuaian']);
@@ -52,7 +53,7 @@ class InvoiceTagihan extends Model
         $dataId = collect($d)->pluck('id')->toArray();
         $customer = Customer::find($customer_id);
 
-        $total_tagihan = $customer->ppn_kumulatif == 1 ? $d->sum('total_tagihan')+$penyesuaian : ($d->sum('total_tagihan') + $d->sum('total_ppn'))+$penyesuaian;
+        $total_tagihan = $customer->ppn_kumulatif == 1 ? $d->sum('total_tagihan') + $penyesuaian : ($d->sum('total_tagihan') + $d->sum('total_ppn')) + $penyesuaian;
         $ppn = $customer->ppn_kumulatif == 0 ? $d->sum('total_ppn') : 0;
 
         $invoiceData['tanggal'] = date('Y-m-d');
@@ -62,7 +63,7 @@ class InvoiceTagihan extends Model
         $invoiceData['ppn'] = $ppn;
         $invoiceData['penyesuaian'] = $penyesuaian;
 
-        $kasData['uraian'] = 'Tagihan '. $customer->singkatan;
+        $kasData['uraian'] = 'Tagihan '.$customer->singkatan;
         $kasData['nominal_transaksi'] = $invoiceData['total_tagihan'];
         $kasData['nomor_tagihan'] = $invoiceData['no_invoice'];
 
@@ -71,10 +72,10 @@ class InvoiceTagihan extends Model
 
             $invoice = $this->create($invoiceData);
 
-            foreach($d as $item) {
+            foreach ($d as $item) {
                 InvoiceTagihanDetail::create([
                     'transaksi_id' => $item->id,
-                    'invoice_tagihan_id' => $invoice->id
+                    'invoice_tagihan_id' => $invoice->id,
                 ]);
             }
 
@@ -87,7 +88,7 @@ class InvoiceTagihan extends Model
             if ($customer->ppn_kumulatif == 0) {
                 PpnKeluaran::create([
                     'invoice_tagihan_id' => $invoice->id,
-                    'uraian' => 'PPN Tagihan '. $customer->singkatan. ' Invoice '.$invoice->no_invoice,
+                    'uraian' => 'PPN Tagihan '.$customer->singkatan.' Invoice '.$invoice->no_invoice,
                     'nominal' => $ppn,
                     'saldo' => 0,
                 ]);
@@ -97,7 +98,7 @@ class InvoiceTagihan extends Model
 
             DB::commit();
 
-            $pesan2 = "";
+            $pesan2 = '';
             $results = $db->totalTagihan();
 
             foreach ($results as $result) {
@@ -114,50 +115,49 @@ class InvoiceTagihan extends Model
             $totalTagihan = $db->totalTagihan()->sum('total_tagihan');
             $totalTitipan = $kasSupplier->saldoTitipan() ?? 0;
 
-            $ppn = new PpnKeluaran();
+            $ppn = new PpnKeluaran;
 
             $totalPpn = $ppn->where('is_finish', 0)->sum('nominal');
 
-            $total_profit_bulan = ($totalTitipan+$totalTagihan+$last)-($modalInvestor+$totalPpn);
+            $total_profit_bulan = ($totalTitipan + $totalTagihan + $last) - ($modalInvestor + $totalPpn);
 
-            $pesan =    "🔵🔵🔵🔵🔵🔵🔵🔵🔵\n".
+            $pesan = "🔵🔵🔵🔵🔵🔵🔵🔵🔵\n".
                         "*PEMBAYARAN TAGIHAN*\n".
                         "🔵🔵🔵🔵🔵🔵🔵🔵🔵\n\n".
-                        "*TC".$store->nomor_tagihan."*\n\n".
-                        "Customer : ".$invoice->customer->nama."\n\n".
-                        "Nilai :  *Rp. ".number_format($store->nominal_transaksi, 0, ',', '.')."*\n\n".
+                        '*TC'.$store->nomor_tagihan."*\n\n".
+                        'Customer : '.$invoice->customer->nama."\n\n".
+                        'Nilai :  *Rp. '.number_format($store->nominal_transaksi, 0, ',', '.')."*\n\n".
                         "Ditransfer ke rek:\n\n".
-                        "Bank      : ".$store->bank."\n".
-                        "Nama    : ".$store->nama_rek."\n".
-                        "No. Rek : ".$store->no_rek."\n\n".
+                        'Bank      : '.$store->bank."\n".
+                        'Nama    : '.$store->nama_rek."\n".
+                        'No. Rek : '.$store->no_rek."\n\n".
                         "==========================\n".
                         $pesan2.
                         "Sisa Saldo Kas Besar : \n".
-                        "Rp. ".number_format($store->saldo, 0, ',', '.')."\n\n".
-                        "Total Profit Saat Ini :" ."\n".
-                        "Rp. ".number_format($total_profit_bulan, 0,',','.')."\n\n".
+                        'Rp. '.number_format($store->saldo, 0, ',', '.')."\n\n".
+                        'Total Profit Saat Ini :'."\n".
+                        'Rp. '.number_format($total_profit_bulan, 0, ',', '.')."\n\n".
                         "Total PPN Belum Disetor : \n".
-                        "Rp. ".number_format($totalPpn, 0, ',', '.')."\n\n".
+                        'Rp. '.number_format($totalPpn, 0, ',', '.')."\n\n".
                         "Total Modal Investor : \n".
-                        "Rp. ".number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
+                        'Rp. '.number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
                         "Terima kasih 🙏🙏🙏\n";
 
-            $send = $dbWa->sendWa($group->nama_group, $pesan);
-
+            $send = $group->sendWa($group->nama_group, $pesan);
 
         } catch (\Throwable $th) {
-            //throw $th;
+            // throw $th;
             DB::rollBack();
 
             return [
                 'status' => 'error',
-                'message' => 'Terjadi Kesalahan saat menyimpan data! '. $th->getMessage()
+                'message' => 'Terjadi Kesalahan saat menyimpan data! '.$th->getMessage(),
             ];
         }
 
         return [
             'status' => 'success',
-            'message' => 'Berhasil menyimpan data!'
+            'message' => 'Berhasil menyimpan data!',
         ];
     }
 }

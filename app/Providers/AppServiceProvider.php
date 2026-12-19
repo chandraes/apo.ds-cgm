@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Services\CompanyIdentity;
+use App\Services\NotificationMonitor;
 use Illuminate\Database\Events\MigrationStarted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
@@ -26,6 +28,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         if ($this->app->runningInConsole()) {
+            Queue::looping([$this->app->make(NotificationMonitor::class), 'pulse']);
             Event::listen(MigrationStarted::class, function (MigrationStarted $event) {
                 if ($event->method !== 'down') {
                     return;

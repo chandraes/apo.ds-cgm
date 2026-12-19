@@ -2,23 +2,23 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\KasBesar;
-use App\Models\Investor;
-use App\Models\Transaksi;
-use App\Models\InvoicePpn;
-use App\Models\KasSupplier;
 use App\Models\GroupWa;
+use App\Models\Investor;
+use App\Models\InvoicePpn;
+use App\Models\KasBesar;
+use App\Models\KasSupplier;
 use App\Models\Pajak\PpnKeluaran;
-use Illuminate\Http\Request;
+use App\Models\Transaksi;
 use Carbon\Carbon;
+use Illuminate\Http\Request;
 
 class FormDevidenController extends Controller
 {
     public function index()
     {
-        $transaksi = new Transaksi();
-        $db = new KasBesar();
-        $kasSupplier = new KasSupplier();
+        $transaksi = new Transaksi;
+        $db = new KasBesar;
+        $kasSupplier = new KasSupplier;
 
         $kasBesar = $db->lastKasBesar()->saldo ?? 0;
         $modalInvestor = ($db->lastKasBesar()->modal_investor_terakhir ?? 0) * -1;
@@ -52,9 +52,7 @@ class FormDevidenController extends Controller
 
         $data['nominal_transaksi'] = str_replace('.', '', $data['nominal_transaksi']);
 
-
         $last = KasBesar::latest()->first();
-
 
         if ($last == null || $last->saldo < $data['nominal_transaksi']) {
             return redirect()->route('billing.deviden.index')->with('error', 'Saldo tidak cukup');
@@ -81,16 +79,15 @@ class FormDevidenController extends Controller
             $transaksi = new Transaksi;
             $kasSupplier = new KasSupplier;
 
-
-                $k['tanggal'] = date('Y-m-d');
-                $k['jenis'] = 0;
-                $k['uraian'] = "Bagi Deviden ".$v->nama;
-                $k['nominal_transaksi'] = $nilai2;
-                $k['saldo'] = $last2->saldo - $nilai2;
-                $k['nama_rek'] = substr($v->nama_rek, 0, 15);
-                $k['bank'] = $v->bank;
-                $k['no_rek'] = $v->no_rek;
-                $k['modal_investor_terakhir'] = $last2->modal_investor_terakhir;
+            $k['tanggal'] = date('Y-m-d');
+            $k['jenis'] = 0;
+            $k['uraian'] = 'Bagi Deviden '.$v->nama;
+            $k['nominal_transaksi'] = $nilai2;
+            $k['saldo'] = $last2->saldo - $nilai2;
+            $k['nama_rek'] = substr($v->nama_rek, 0, 15);
+            $k['bank'] = $v->bank;
+            $k['no_rek'] = $v->no_rek;
+            $k['modal_investor_terakhir'] = $last2->modal_investor_terakhir;
 
             $store = KasBesar::create($k);
             //  dd($store);
@@ -101,26 +98,26 @@ class FormDevidenController extends Controller
             $totalTagihan = $transaksi->totalTagihan()->sum('total_tagihan');
             $totalTitipan = $kasSupplier->saldoTitipan() ?? 0;
 
-            $total_profit_bulan = ($totalTitipan+$totalTagihan+$last)-($modalInvestor+$totalPpn);
+            $total_profit_bulan = ($totalTitipan + $totalTagihan + $last) - ($modalInvestor + $totalPpn);
 
             $pesan = "🔴🔴🔴🔴🔴🔴🔴🔴🔴\n".
-                    "*Form Deviden ".$month."*\n".
+                    '*Form Deviden '.$month."*\n".
                     "🔴🔴🔴🔴🔴🔴🔴🔴🔴\n\n".
-                    "Nama  : ".$v->nama."\n".
-                    "Nilai :  *Rp. ".number_format($k['nominal_transaksi'], 0, ',', '.')."*\n\n".
+                    'Nama  : '.$v->nama."\n".
+                    'Nilai :  *Rp. '.number_format($k['nominal_transaksi'], 0, ',', '.')."*\n\n".
                     "Ditransfer ke rek:\n\n".
-                    "Bank      : ".$k['bank']."\n".
-                    "Nama    : ".$k['nama_rek']."\n".
-                    "No. Rek : ".$k['no_rek']."\n\n".
+                    'Bank      : '.$k['bank']."\n".
+                    'Nama    : '.$k['nama_rek']."\n".
+                    'No. Rek : '.$k['no_rek']."\n\n".
                     "==========================\n".
                     "Sisa Saldo Kas Besar : \n".
-                    "Rp. ".number_format($store->saldo, 0, ',', '.')."\n\n".
-                    "Total Profit Saat Ini :" ."\n".
-                    "Rp. ".number_format($total_profit_bulan, 0,',','.')."\n\n".
+                    'Rp. '.number_format($store->saldo, 0, ',', '.')."\n\n".
+                    'Total Profit Saat Ini :'."\n".
+                    'Rp. '.number_format($total_profit_bulan, 0, ',', '.')."\n\n".
                     "Total PPN Belum Disetor : \n".
-                    "Rp. ".number_format($totalPpn, 0, ',', '.')."\n\n".
+                    'Rp. '.number_format($totalPpn, 0, ',', '.')."\n\n".
                     "Total Modal Investor : \n".
-                    "Rp. ".number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
+                    'Rp. '.number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
                     "Terima kasih 🙏🙏🙏\n";
 
             array_push($isiPesan, $pesan);
@@ -128,10 +125,9 @@ class FormDevidenController extends Controller
 
         // looping $isiPesan
         foreach ($isiPesan as $pesan) {
-            $send = $dbWa->sendWa($group->nama_group, $pesan);
+            $send = $group->sendWa($group->nama_group, $pesan);
         }
 
         return redirect()->route('billing')->with('success', 'Data berhasil disimpan');
     }
-
 }
