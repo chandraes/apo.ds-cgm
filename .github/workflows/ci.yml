@@ -46,7 +46,7 @@ jobs:
       - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.4'
-          extensions: mbstring, pdo_mysql, gd, zip, intl
+          extensions: mbstring, pdo_mysql, pdo_sqlite, gd, zip, intl
           coverage: none
           tools: composer:v2
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
