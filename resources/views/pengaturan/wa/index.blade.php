@@ -1,257 +1,274 @@
 @extends('layouts.app')
+
 @section('content')
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-12 text-center">
-            <h1><u>GROUP NOTIFIKASI</u></h1>
+<div class="container py-4 notification-settings">
+    @include('swal')
+    <nav aria-label="Lokasi halaman" class="small mb-2">
+        <a href="{{ route('home') }}">Dashboard</a>
+        <span aria-hidden="true" class="mx-1 text-muted">/</span>
+        <a href="{{ route('pengaturan') }}">Pengaturan</a>
+    </nav>
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h1 class="h4 fw-bold mb-0">Pengaturan notifikasi</h1>
+        <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('histori-pesan') }}" class="btn btn-outline-secondary btn-sm">
+                <i class="fa fa-history me-1" aria-hidden="true"></i> Histori notifikasi
+            </a>
+            <button type="button" id="sync-groups" class="btn btn-outline-secondary btn-sm" @disabled(!$telegramReady)>
+                <i class="fa fa-refresh me-1" aria-hidden="true"></i> Sinkronkan grup Telegram
+            </button>
         </div>
     </div>
-    <div class="flex-row justify-content-between mt-3">
-        <div class="col-md-6">
-            <table class="table" id="data-table">
-                <tr>
-                    <td><a href="{{route('home')}}"><img src="{{asset('images/dashboard.svg')}}" alt="dashboard"
-                                width="30"> Dashboard</a></td>
-                    <td><a href="{{route('pengaturan')}}"><img src="{{asset('images/pengaturan.svg')}}" alt="dokumen" width="30">
-                            Pengaturan</a></td>
-                </tr>
-            </table>
-        </div>
-    </div>
-</div>
-{{-- if error has any --}}
-@if ($errors->any())
-<div class="container">
-    <div class="alert alert-danger alert-dismissible fade show" role="alert">
-        <strong>Whoops!</strong> Ada kesalahan saat input data, yaitu:
-        <ul>
-            @foreach ($errors->all() as $error)
-            <li><strong>{{ $error }}</strong></li>
-            @endforeach
-        </ul>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-    </div>
-</div>
-@endif
-@include('swal')
-@include('pengaturan.wa.edit')
-@include('pengaturan.wa.telegram')
-<div class="container mt-5 table-responsive">
-    <table class="table table-bordered table-hover" id="data">
+    @unless ($telegramReady)
+        <p class="small text-muted">Token bot Telegram belum diatur. Isi TELEGRAM_BOT_TOKEN di konfigurasi server untuk menghubungkan grup.</p>
+    @endunless
+
+    <table class="table table-bordered align-middle bg-white mb-2">
         <thead class="table-success">
             <tr>
-                <th class="text-center align-middle" style="width: 5%">NO</th>
-                <th class="text-center align-middle">UNTUK</th>
-                <th class="text-center align-middle">MODE</th>
-                <th class="text-center align-middle">GROUP WHATSAPP</th>
-                <th class="text-center align-middle">GROUP TELEGRAM</th>
-                <th class="text-center align-middle">ACT</th>
+                <th scope="col" class="text-center" style="width: 3.5rem">No.</th>
+                <th scope="col" style="width: 19%">Kategori</th>
+                @foreach ($channels as $key => $channel)
+                    <th scope="col"><i class="fa fa-{{ $key }} me-1" aria-hidden="true"></i> {{ $channel }}</th>
+                @endforeach
             </tr>
         </thead>
         <tbody>
-            @foreach ($data as $d)
-            <tr>
-                <td class="text-center align-middle">{{$loop->iteration}}</td>
-                <td class="text-center align-middle">{{strtoupper($d->untuk)}}</td>
-                <td class="text-center align-middle">{{\App\Models\GroupWa::MODES[$d->notification_mode] ?? $d->notification_mode}}</td>
-                <td class="text-center align-middle">{{$d->group_id}}</td>
-                <td class="text-center align-middle">
-                    @if ($d->telegram_chat_id)
-                    <div>{{$d->telegram_title}}</div>
-                    <small class="text-muted">{{$d->telegram_chat_id}}</small>
-                    @else
-                    -
-                    @endif
-                </td>
-                <td class="text-center align-middle">
-                    <div class="d-flex justify-content-center flex-wrap gap-2">
-                        <button type="button" class="btn btn-primary" data-bs-toggle="modal"
-                            data-bs-target="#editWa" onclick="editWa({{$d}}, {{$d->id}})" title="Ubah grup WhatsApp"><i
-                                class="fa fa-whatsapp"></i> WA</button>
-                        <button type="button" class="btn btn-info text-white" data-bs-toggle="modal"
-                            data-bs-target="#editTelegram" title="Ubah mode dan grup Telegram"
-                            onclick="editTelegram(@js(['id' => $d->id, 'untuk' => strtoupper($d->untuk), 'mode' => $d->notification_mode, 'chat' => (string) $d->telegram_chat_id, 'title' => $d->telegram_title]))"><i
-                                class="fa fa-telegram"></i> Telegram</button>
-                        @if ($d->telegram_chat_id)
-                        <form action="{{route('pengaturan.wa.telegram-test', $d->id)}}" method="post" class="telegram-test-form"
-                            data-untuk="{{strtoupper($d->untuk)}}" data-title="{{$d->telegram_title}}">
-                            @csrf
-                            <button type="submit" class="btn btn-outline-success" title="Kirim pesan uji ke grup Telegram"><i
-                                    class="fa fa-paper-plane"></i> Uji</button>
-                        </form>
-                        @endif
-                    </div>
-
-                </td>
-            </tr>
-            @endforeach
+            @forelse ($data as $d)
+                @php
+                    $category = ucwords(str_replace('-', ' ', $d->untuk));
+                @endphp
+                <tr data-mode="{{ $d->notification_mode }}" data-url="{{ route('pengaturan.wa.mode', $d->id) }}"
+                    data-category="{{ $category }}" data-wa="{{ $d->nama_group }}" data-chat="{{ $d->telegram_chat_id }}"
+                    data-wa-update="{{ route('pengaturan.wa.update', $d->id) }}"
+                    data-update="{{ route('pengaturan.wa.telegram', $d->id) }}"
+                    data-test="{{ route('pengaturan.wa.telegram-test', $d->id) }}">
+                    <td class="text-center text-muted">{{ $loop->iteration }}</td>
+                    <th scope="row">{{ $category }}</th>
+                    @foreach ($channels as $key => $channel)
+                        @php
+                            $isWa = $key === 'whatsapp';
+                            $active = $isWa ? $d->usesWhatsApp() : $d->usesTelegram();
+                            $available = $isWa ? filled($d->nama_group) : ($telegramReady && filled($d->telegram_chat_id));
+                        @endphp
+                        <td>
+                            <div class="channel-line">
+                                <div>
+                                    <div class="channel-name">{{ $channel }}</div>
+                                    @if ($isWa)
+                                        <div data-wa-title>{{ $d->group_id ?: ($d->nama_group ?: 'Belum diatur') }}</div>
+                                        <button type="button" class="group-action" data-wa-map>Atur grup</button>
+                                    @else
+                                        <div data-title>{{ $d->telegram_title ?: 'Belum diatur' }}</div>
+                                        <small class="text-muted" data-id>{{ $d->telegram_chat_id }}</small>
+                                        <div class="d-flex flex-wrap gap-3">
+                                            <button type="button" class="group-action" data-map @disabled(!$telegramReady)>Atur grup</button>
+                                            <button type="button" class="group-action" data-send @disabled(!$available)>Tes kirim</button>
+                                        </div>
+                                    @endif
+                                </div>
+                                <label class="form-check form-switch channel-switch">
+                                    <input type="checkbox" role="switch" class="form-check-input" data-channel="{{ $key }}"
+                                        aria-label="{{ $channel }} untuk {{ $category }}" @checked($active) @disabled(!$active && !$available)>
+                                    <span aria-hidden="true">{{ $active ? 'Aktif' : 'Nonaktif' }}</span>
+                                </label>
+                            </div>
+                        </td>
+                    @endforeach
+                </tr>
+            @empty
+                <tr><td colspan="4" class="text-center py-4 text-muted">Belum ada kategori notifikasi.</td></tr>
+            @endforelse
         </tbody>
     </table>
+    <p class="small text-muted">Matikan kedua kanal untuk menghentikan notifikasi otomatis kategori tersebut.</p>
 </div>
-
 @endsection
+
 @push('css')
-<link href="{{asset('assets/css/dt.min.css')}}" rel="stylesheet">
-<link href="{{asset('assets/css/select2.css')}}" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset('assets/css/select2.css') }}?v=2">
+<style>
+    .notification-settings table { table-layout: fixed; border-color: #c6cfd0; }
+    .notification-settings :is(th, td) { padding: .7rem 1rem; overflow-wrap: anywhere; }
+    .notification-settings tr > :first-child { padding-inline: .5rem; white-space: nowrap; }
+    .notification-settings .channel-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem; align-items: center; }
+    .notification-settings .channel-name { display: none; }
+    .notification-settings .group-action { display: inline-flex; align-items: center; min-height: 2rem; padding: 0; border: 0; background: none; color: #13619b; font-size: .875rem; text-decoration: none; }
+    .notification-settings .group-action:hover { text-decoration: underline; }
+    .notification-settings .group-action:disabled { color: #68747e; text-decoration: none; }
+    .notification-settings .channel-switch { display: grid; justify-items: center; align-content: center; gap: .2rem; margin: 0; padding: 0; min-width: 4rem; min-height: 3rem; cursor: pointer; color: #52606b; font-size: .8rem; }
+    .notification-settings .channel-switch input { float: none; margin: 0; width: 2.75rem; height: 1.5rem; border-color: #87949c; cursor: pointer; }
+    .notification-settings .channel-switch input:checked { background-color: #14734f; border-color: #14734f; }
+    .notification-settings .channel-switch input:checked + span { color: #126242; font-weight: 700; }
+    .notification-settings .channel-switch input:disabled { cursor: not-allowed; }
+    @media (max-width: 767.98px) {
+        .notification-settings :is(table, tbody, tr, td, th) { display: block; }
+        .notification-settings thead, .notification-settings tr[data-mode] > td:first-child { display: none; }
+        .notification-settings tr { margin-bottom: 1rem; border: 1px solid #c6cfd0; }
+        .notification-settings :is(td, th) { border: 0; }
+        .notification-settings th { background: #d1e7dd; }
+        .notification-settings td + td { border-top: 1px solid #c6cfd0; }
+        .notification-settings .channel-name { display: block; font-weight: 700; }
+        .notification-settings .group-action, .notification-settings #sync-groups { min-height: 44px; }
+    }
+    .swal2-popup .select2-container { text-align: left; }
+    .swal2-popup .select2-selection--single { min-height: 42px; padding: 6px; }
+    .swal2-popup .select2-selection__arrow { margin-top: 6px; }
+    .swal2-popup .select2-results__option { overflow-wrap: anywhere; }
+</style>
 @endpush
+
 @push('js')
-<script src="{{asset('assets/js/cleave.min.js')}}"></script>
-<script src="{{asset('assets/js/dt5.min.js')}}"></script>
-<script src="{{asset('assets/plugins/select2/select2.full.min.js')}}"></script>
+<script src="{{ asset('assets/plugins/select2/select2.full.min.js') }}"></script>
 <script>
+(() => {
+    const modes = @js($modes);
+    const channels = @js($channels);
+    let groups = @js($telegramGroups);
+    const cancel = {showCancelButton: true, cancelButtonText: 'Batal'};
+    let busy = false;
 
-    function funSelect(){
-        var obj = document.getElementById("edit_nama_group");
-        var text = obj.options[obj.selectedIndex].text;
-        document.getElementById('group_id').value = text;
+    async function action(callback) {
+        if (busy) return;
+        busy = true;
+        try {
+            await callback();
+        } catch (error) {
+            const message = [409, 422].includes(error.status) ? error.responseJSON?.message :
+                error.status === 429 ? 'Terlalu banyak permintaan. Coba lagi nanti.' : null;
+            await Swal.fire({icon: 'error', titleText: 'Permintaan gagal', text: message || 'Periksa koneksi dan sesi Anda, lalu coba lagi.'});
+        } finally {
+            busy = false;
+        }
     }
 
+    async function confirmRequest(titleText, text, button, url, data, method = 'PATCH') {
+        const result = await Swal.fire({...cancel, titleText, text, confirmButtonText: button});
+        if (!result.isConfirmed) return;
+        Swal.fire({titleText: 'Memproses…', allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false});
+        Swal.showLoading();
+        return $.ajax({
+            url, method, headers: {Accept: 'application/json'}, dataType: 'json', timeout: 16000,
+            data: {...data, _token: document.querySelector('meta[name="csrf-token"]').content}
+        });
+    }
 
-    function editWa(data, id) {
-        document.getElementById('edit_untuk').value = data.untuk.toUpperCase();
+    function loading(titleText) {
+        Swal.fire({titleText, allowOutsideClick: false, allowEscapeKey: false, showConfirmButton: false});
+        Swal.showLoading();
+    }
 
-        // ajax get_group_wa
-        $.ajax({
-            url: "{{ route('pengaturan.wa.get-group-wa') }}",
-            type: 'get',
-            dataType: 'json',
-            beforeSend: function() {
-                // Show loading animation
-                $('#spinner').show();
-                // hide modal editForm
-                // $('#editForm').modal('hide');
+    document.getElementById('sync-groups').onclick = () => action(async () => {
+        loading('Mencari grup…');
+        const result = await $.ajax({url: @js(route('pengaturan.wa.telegram-groups')), headers: {Accept: 'application/json'}, dataType: 'json', timeout: 16000});
+        groups = [...groups, ...result.groups.filter(item => !groups.some(known => known.id === item.id))];
+        await Swal.fire({icon: 'success', titleText: 'Daftar diperbarui',
+            text: result.groups.length + ' grup terdeteksi dari aktivitas 24 jam terakhir. ' + groups.length + ' grup tersedia di Atur grup.'});
+    });
+
+    async function choose(titleText, options, current, manual) {
+        const form = document.createElement('div');
+        form.innerHTML = '<label class="form-label" for="group-choice">Cari nama grup' + (manual ? ' atau Chat ID' : '') + '</label>' +
+            '<select id="group-choice" class="w-100"></select>' +
+            (manual ? '<p class="small text-muted mt-2">Grup belum muncul? Masukkan bot ke grup, kirim satu pesan di grup, lalu sinkronkan grup Telegram.</p>' +
+            '<div class="mt-3"><label for="manual-id">Chat ID manual</label>' +
+            '<input id="manual-id" type="text" inputmode="numeric" class="form-control mt-1" placeholder="-1001234567890"></div>' : '');
+        const select = form.querySelector('select');
+        const input = form.querySelector('input');
+        select.add(new Option(manual ? 'Masukkan Chat ID manual' : 'Pilih grup', ''));
+        options.forEach(item => select.add(new Option(item.title + (manual ? ' (' + item.id + ')' : ''), item.id)));
+        select.value = current || '';
+        const toggle = () => { if (input) input.parentElement.hidden = !!select.value; };
+        const result = await Swal.fire({
+            ...cancel, titleText, html: form, confirmButtonText: 'Lanjut',
+            didOpen: () => {
+                $(select).select2({width: '100%', dropdownParent: $(Swal.getPopup())}).on('change', toggle)
+                    .on('select2:open', () => Swal.getPopup().querySelector('.select2-search__field')?.focus());
+                toggle();
             },
-            success: function (response) {
-
-                // empty edit_nama_group
-                $("#edit_nama_group").empty();
-                $("#edit_nama_group").append('<option value="">Pilih Group</option>');
-                var len = 0;
-                if (response != null) {
-                    len = response.length;
-                }
-                if (len > 0) {
-                    // Read data and create <option >
-                    for (var i = 0; i < len; i++) {
-                        var name = response[i]['id'];
-                        var group = response[i]['name'];
-                        var option = "<option value='" + name + "'>" + group + "</option>";
-                        $("#edit_nama_group").append(option);
-                        document.getElementById('group_id').value = group;
-                    }
-                }
-
-                // Update the form's action URL with the correct ID
-                document.getElementById('editForm').action = '/pengaturan/wa/' + id + '/update';
-
-            },
-            complete: function() {
-                // Hide loading animation
-                $('#spinner').hide();
+            willClose: () => $(select).select2('destroy'),
+            preConfirm: () => {
+                const id = select.value || input?.value.trim() || '';
+                if (manual ? /^-[1-9][0-9]{0,15}$/.test(id) : id) return id;
+                Swal.showValidationMessage(manual ? 'Pilih grup atau masukkan Chat ID negatif yang valid.' : 'Pilih grup WhatsApp.');
+                return false;
             }
         });
+        return result.isConfirmed ? result.value : null;
     }
 
-    function editTelegram(group) {
-        document.getElementById('telegramForm').action = '/pengaturan/wa/' + group.id + '/telegram';
-        document.getElementById('telegram_untuk').value = group.untuk;
-        $('#notification_mode').val(group.mode).trigger('change');
-        document.getElementById('telegram_chat_id').value = group.chat;
-        $('#telegram_recent').empty().append(new Option('Pilih grup yang baru berinteraksi dengan bot', ''));
-        document.getElementById('telegram_hint').textContent = group.title ? 'Grup saat ini: ' + group.title : '';
-    }
-
-    $('#notification_mode, #telegram_recent').select2({dropdownParent: $('#editTelegram'), width: '100%'});
-
-    $('#telegram_recent').on('change', function () {
-        if (this.value) {
-            document.getElementById('telegram_chat_id').value = this.value;
-        }
-    });
-
-    $('#telegramSearch').on('click', function () {
-        const button = $(this).prop('disabled', true);
-        $.getJSON("{{ route('pengaturan.wa.telegram-groups') }}")
-            .done(function (groups) {
-                const select = $('#telegram_recent').empty().append(new Option(groups.length ? 'Pilih grup' : 'Tidak ada grup baru. Kirim pesan di grup lalu cari lagi.', ''));
-                groups.forEach((group) => select.append(new Option(group.title + ' (' + group.id + ')', group.id)));
-                select.trigger('change');
-            })
-            .fail(function (xhr) {
-                Swal.fire({icon: 'error', titleText: 'Gagal mencari grup', text: xhr.responseJSON?.message ?? 'Coba lagi atau isi Chat ID secara manual.'});
-            })
-            .always(() => button.prop('disabled', false));
-    });
-
-    $('#telegramForm').submit(function (e) {
-        e.preventDefault();
-        if (this.dataset.sending) {
-            return;
-        }
-        Swal.fire({
-            title: 'Simpan pengaturan Telegram?',
-            text: 'Grup ' + document.getElementById('telegram_untuk').value + ' akan memakai mode ' + $('#notification_mode option:selected').text() + '.',
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#6c757d',
-            confirmButtonText: 'Ya, simpan!',
-            cancelButtonText: 'Batal'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                this.dataset.sending = '1';
-                $('#spinner').show();
-                this.submit();
+    document.querySelectorAll('tr[data-mode]').forEach(cell => {
+        const group = cell.dataset;
+        const title = cell.querySelector('[data-title]');
+        const waTitle = cell.querySelector('[data-wa-title]');
+        const send = cell.querySelector('[data-send]');
+        const switches = [...cell.querySelectorAll('[data-channel]')];
+        function renderSwitches() {
+            for (const input of switches) {
+                input.checked = group.mode === 'both' || group.mode === input.dataset.channel;
+                input.disabled = !input.checked && (input.dataset.channel === 'whatsapp' ? !group.wa : !group.chat || send.disabled);
+                input.nextElementSibling.textContent = input.checked ? 'Aktif' : 'Nonaktif';
             }
-        });
-    });
-
-    $('.telegram-test-form').submit(function (e) {
-        e.preventDefault();
-        if (this.dataset.sending) {
-            return;
         }
-        Swal.fire({
-            title: 'Kirim pesan uji?',
-            text: 'Pesan uji tanpa data transaksi akan dikirim ke grup Telegram ' + this.dataset.title + ' (' + this.dataset.untuk + ').',
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#6c757d',
-            confirmButtonText: 'Ya, kirim',
-            cancelButtonText: 'Batal'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                this.dataset.sending = '1';
-                $('#spinner').show();
-                this.submit();
-            }
-        });
-    });
+        renderSwitches();
 
-    $('#data').DataTable({
-        paging: false,
-        scrollCollapse: true,
-        scrollY: "550px",
-    });
-
-    $('#editForm').submit(function(e){
-            e.preventDefault();
-            Swal.fire({
-                title: 'Apakah data sudah benar?',
-                text: "Pastikan data sudah benar sebelum disimpan!",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Ya, simpan!'
-                }).then((result) => {
-                if (result.isConfirmed) {
-                    $('#spinner').show();
-                    this.submit();
-                }
-            })
+        cell.querySelector('[data-wa-map]').onclick = () => action(async () => {
+            loading('Memuat grup WhatsApp…');
+            const list = await $.ajax({url: @js(route('pengaturan.wa.get-group-wa')), headers: {Accept: 'application/json'}, dataType: 'json', timeout: 20000});
+            const id = await choose('WhatsApp · ' + group.category, list.map(item => ({id: item.id, title: item.name})), group.wa, false);
+            if (!id) return;
+            const name = list.find(item => item.id === id)?.name || id;
+            const result = await confirmRequest('Simpan grup WhatsApp?',
+                'Gunakan ' + name + ' untuk ' + group.category + (group.wa ? ' menggantikan ' + waTitle.textContent : '') + '? Kanal aktif tetap sama.',
+                'Simpan', group.waUpdate, {nama_group: id, group_id: name});
+            if (!result) return;
+            waTitle.textContent = result.group_id;
+            group.wa = result.nama_group;
+            renderSwitches();
+            await Swal.fire({icon: 'success', titleText: 'Grup tersimpan', text: result.group_id});
         });
 
+        cell.querySelector('[data-map]').onclick = () => action(async () => {
+            const id = await choose('Telegram · ' + group.category, groups, group.chat, true);
+            if (!id) return;
+            const name = groups.find(item => item.id === id)?.title || 'grup';
+            const result = await confirmRequest('Simpan grup Telegram?',
+                'Gunakan ' + name + ' (' + id + ') untuk ' + group.category + (group.chat ? ' menggantikan ' + title.textContent : '') + '? Kanal aktif tetap sama.',
+                'Simpan', group.update, {chat_id: id});
+            if (!result) return;
+            title.textContent = result.title;
+            cell.querySelector('[data-id]').textContent = group.chat = result.chat_id;
+            groups = [...groups.filter(item => item.id !== id), {id, title: result.title}];
+            send.disabled = false;
+            renderSwitches();
+            await Swal.fire({icon: 'success', titleText: 'Grup tersimpan', text: result.title});
+        });
+
+        send.onclick = () => action(async () => {
+            const result = await confirmRequest('Kirim pesan uji?', 'Kirim pesan uji ' + group.category + ' ke ' + title.textContent + ' (' + group.chat + ')? Pesan tidak berisi data transaksi.',
+                'Kirim', group.test, {chat_id: group.chat}, 'POST');
+            if (result) await Swal.fire({icon: 'success', titleText: 'Pesan uji terkirim', text: title.textContent});
+        });
+
+        for (const input of switches) {
+            input.addEventListener('change', () => {
+                const enabled = input.checked;
+                const selected = switches.filter(item => item.checked);
+                const mode = selected.length === 2 ? 'both' : (selected[0]?.dataset.channel ?? 'off');
+                renderSwitches();
+                action(async () => {
+                    const verb = enabled ? 'Aktifkan' : 'Nonaktifkan';
+                    const result = await confirmRequest(verb + ' ' + channels[input.dataset.channel] + '?',
+                        group.category + ' · ' + (mode === 'off' ? 'Semua notifikasi otomatis untuk kategori ini akan berhenti.' : 'Kanal setelah perubahan — ' + modes[mode] + '.'),
+                        verb, group.url, {mode, previous: group.mode});
+                    if (!result) return;
+                    group.mode = result.mode;
+                    renderSwitches();
+                    await Swal.fire({icon: 'success', titleText: group.category + ' · ' + modes[result.mode], timer: 1300, showConfirmButton: false});
+                });
+            });
+        }
+    });
+})();
 </script>
 @endpush

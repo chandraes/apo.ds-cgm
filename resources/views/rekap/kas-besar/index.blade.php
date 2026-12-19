@@ -47,7 +47,7 @@
 </div>
 @endsection
 @push('css')
-<link rel="stylesheet" href="{{asset('assets/css/select2.css')}}">
+<link rel="stylesheet" href="{{asset('assets/css/select2.css') }}?v=2">
 <link rel="stylesheet" href="{{asset('assets/css/dt.min.css')}}">
 <style>
 .cash-report .dataTables_wrapper, .cash-report .dt-container { width: 100%; min-width: 0; }

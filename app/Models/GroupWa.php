@@ -10,7 +10,7 @@ class GroupWa extends Model
 {
     use HasFactory;
 
-    public const MODES = ['whatsapp' => 'WhatsApp', 'telegram' => 'Telegram', 'both' => 'WhatsApp + Telegram'];
+    public const MODES = ['whatsapp' => 'WhatsApp', 'telegram' => 'Telegram', 'both' => 'WhatsApp + Telegram', 'off' => 'Nonaktif'];
 
     protected $guarded = ['id'];
 
@@ -31,6 +31,9 @@ class GroupWa extends Model
     {
         $whatsapp = $this->usesWhatsApp();
         $telegram = $this->usesTelegram();
+        if (! $whatsapp && ! $telegram) {
+            return true;
+        }
 
         $storeWa = PesanWa::create([
             'pesan' => '*'.CompanyIdentity::current()['app_singkatan']."*\n".$pesan,

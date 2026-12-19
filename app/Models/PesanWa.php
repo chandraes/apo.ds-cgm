@@ -11,6 +11,10 @@ class PesanWa extends Model
 {
     use HasFactory;
 
+    public const CHANNELS = ['whatsapp' => 'WhatsApp', 'telegram' => 'Telegram'];
+
+    public const STATES = ['sent' => 'Terkirim', 'failed' => 'Gagal'];
+
     protected $fillable = [
         'pesan',
         'tujuan',
@@ -26,6 +30,13 @@ class PesanWa extends Model
     public function short_pesan()
     {
         return substr($this->pesan, 0, 100).'.............';
+    }
+
+    public function state(string $channel): ?string
+    {
+        $sent = $channel === 'whatsapp' ? ($this->tujuan === '' ? null : (bool) $this->status) : $this->telegram_status;
+
+        return $sent === null ? null : ($sent ? 'sent' : 'failed');
     }
 
     public function deliverWhatsApp(): bool

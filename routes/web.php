@@ -65,8 +65,9 @@ Route::group(['middleware' => ['auth']], function () {
             Route::get('/wa', [WaController::class, 'index'])->name('pengaturan.wa');
             Route::get('/wa/get-wa-group', [WaController::class, 'get_group_wa'])->name('pengaturan.wa.get-group-wa');
             Route::patch('/wa/{group_wa}/update', [WaController::class, 'update'])->name('pengaturan.wa.update');
+            Route::patch('/wa/{group_wa}/mode', [WaController::class, 'updateMode'])->middleware('throttle:30,1')->name('pengaturan.wa.mode');
             Route::get('/wa/telegram-groups', [WaController::class, 'telegramGroups'])->middleware('throttle:10,1')->name('pengaturan.wa.telegram-groups');
-            Route::patch('/wa/{group_wa}/telegram', [WaController::class, 'updateTelegram'])->name('pengaturan.wa.telegram');
+            Route::patch('/wa/{group_wa}/telegram', [WaController::class, 'updateTelegram'])->middleware('throttle:15,1')->name('pengaturan.wa.telegram');
             Route::post('/wa/{group_wa}/telegram/test', [WaController::class, 'testTelegram'])->middleware('throttle:6,1')->name('pengaturan.wa.telegram-test');
 
             Route::get('/akun', [PengaturanController::class, 'index'])->name('pengaturan.akun');

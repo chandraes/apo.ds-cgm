@@ -42,7 +42,7 @@
 
 @push('css')
 <link rel="stylesheet" href="{{ asset('assets/css/dt.min.css') }}">
-<link rel="stylesheet" href="{{ asset('assets/css/select2.css') }}">
+<link rel="stylesheet" href="{{ asset('assets/css/select2.css') }}?v=2">
 <link rel="stylesheet" href="{{ asset('assets/js/flatpickr/flatpickr.min.css') }}">
 <style>
 .legal-list table.table { table-layout:fixed; --bs-table-border-color:#becdc7; font-size:.93rem; margin:0!important }

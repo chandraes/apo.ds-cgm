@@ -1,133 +1,279 @@
 @extends('layouts.app')
+
 @section('content')
-<div class="container">
-    <div class="row justify-content-center">
-        <div class="col-md-12 text-center">
-            <h1><u>Histori Pesan WA</u></h1>
-        </div>
+<div class="container py-4" id="history">
+    @include('swal')
+    <nav aria-label="Lokasi halaman" class="small mb-2">
+        <a href="{{ route('home') }}">Dashboard</a>
+        <span aria-hidden="true" class="mx-1 text-muted">/</span>
+        <a href="{{ route('pengaturan') }}">Pengaturan</a>
+    </nav>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+        <h1 class="h4 fw-bold mb-0">Histori notifikasi</h1>
+        <a href="{{ route('pengaturan.wa') }}" class="btn btn-sm btn-outline-secondary">
+            <i class="fa fa-sliders me-1" aria-hidden="true"></i> Atur kanal
+        </a>
     </div>
-    <div class="flex-row justify-content-between mt-3">
-        <div class="col-md-6">
-            <table class="table" id="data-table">
-                <tr>
-                    <td><a href="{{route('home')}}"><img src="{{asset('images/dashboard.svg')}}" alt="dashboard"
-                                width="30"> Dashboard</a></td>
-                    <td>
-                        <form action="{{route('histori.delete-sended')}}" method="post" id="hapusForm">
-                        @csrf
-                        @method('delete')
-                        <button type="submit" class="btn btn-danger"><i class="fa fa-trash"></i> HAPUS PESAN TERKIRIM</button>
-                        </form>
-                    </td>
-                </tr>
-            </table>
+    <form id="filters" class="row g-2 align-items-end mb-3">
+        <div class="col-12 col-md-4">
+            <label for="search" class="form-label">Cari notifikasi</label>
+            <input id="search" class="form-control" type="search" maxlength="100" placeholder="Isi pesan">
         </div>
-    </div>
-</div>
-@include('swal')
-<div class="container mt-5 table-responsive">
-    <table class="table table-bordered table-hover" id="data">
+        <div class="col-6 col-md-3">
+            <label for="channel" class="form-label">Kanal</label>
+            <select id="channel" class="form-select">
+                <option value="">Semua kanal</option>
+                @foreach ($channels as $key => $label)
+                    <option value="{{ $key }}">{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="col-6 col-md-3">
+            <label for="state" class="form-label">Status</label>
+            <select id="state" class="form-select">
+                <option value="">Semua status</option>
+                @foreach ($states as $key => $label)
+                    <option value="{{ $key }}">{{ $label }}</option>
+                @endforeach
+            </select>
+        </div>
+        <div class="col-12 col-md-2">
+            <button class="btn btn-outline-secondary w-100" title="Muat ulang histori" aria-label="Muat ulang histori">
+                <i class="fa fa-refresh me-1" aria-hidden="true"></i> Muat ulang
+            </button>
+        </div>
+    </form>
+    <table id="messages" class="table table-bordered align-middle bg-white mb-0">
         <thead class="table-success">
             <tr>
-                <th class="text-center align-middle" style="width: 5%">NO</th>
-                <th class="text-center align-middle">Pesan</th>
-                <th class="text-center align-middle">WhatsApp</th>
-                <th class="text-center align-middle">Status WA</th>
-                <th class="text-center align-middle">Telegram</th>
-                <th class="text-center align-middle">ACT</th>
+                <th scope="col">No.</th>
+                <th scope="col">Waktu</th>
+                <th scope="col">Pesan</th>
+                @foreach ($channels as $key => $label)
+                    <th scope="col"><i class="fa fa-{{ $key }} me-1" aria-hidden="true"></i> {{ $label }}</th>
+                @endforeach
             </tr>
         </thead>
-        <tbody>
-            @foreach ($data as $d)
-            <tr>
-                <td class="text-center align-middle">{{$loop->iteration}}</td>
-                <td class="text-center align-middle">{{$d->short_pesan()}}</td>
-                <td class="text-center align-middle">{{$d->tujuan === '' ? '-' : $d->group_id}}</td>
-                <td class="text-center align-middle">
-                    @if ($d->tujuan === '')
-                    -
-                    @elseif ($d->status == 0)
-                    <span class="badge bg-danger">Belum Terkirim</span>
-                    @else
-                    <span class="badge bg-success">Terkirim</span>
-                    @endif
-                </td>
-                <td class="text-center align-middle">
-                    @if ($d->telegram_status === null)
-                    -
-                    @else
-                    <div>{{$d->telegram_title ?? $d->telegram_chat_id}}</div>
-                    <span class="badge {{$d->telegram_status ? 'bg-success' : 'bg-danger'}}">{{$d->telegram_status ? 'Terkirim' : 'Belum Terkirim'}}</span>
-                    @endif
-                </td>
-                <td class="text-center align-middle">
-                    <div class="d-flex justify-content-center">
-                        @if (($d->tujuan !== '' && $d->status == 0) || $d->telegram_status === false)
-                        <form action="{{route('histori.resend', $d->id)}}" method="post" class="resend-form">
-                            @csrf
-                            <button type="submit" class="btn btn-primary m-2"><i class="fa fa-paper-plane"></i> KIRIM ULANG</button>
-                        </form>
-                        @endif
-
-                    </div>
-
-                </td>
-            </tr>
-            @endforeach
-        </tbody>
+        <tbody></tbody>
     </table>
+    <div class="d-flex flex-wrap gap-2 align-items-center justify-content-between mt-2">
+        <div class="small text-muted" role="status">
+            <span id="progress">Memuat histori…</span>
+            <button type="button" id="retry-load" class="btn btn-sm btn-outline-secondary" hidden>Coba lagi</button>
+        </div>
+        <button type="button" id="cleanup" class="btn btn-sm btn-outline-danger">
+            <i class="fa fa-trash me-1" aria-hidden="true"></i> Bersihkan yang terkirim
+        </button>
+    </div>
+    <p class="small text-muted mt-3">Terkirim berarti penyedia menerima pesan. Tanda — berarti kanal tidak digunakan. Periksa grup tujuan sebelum mengirim ulang pesan yang gagal.</p>
 </div>
-
 @endsection
+
 @push('css')
-<link href="{{asset('assets/css/dt.min.css')}}" rel="stylesheet">
+<link href="{{ asset('assets/css/dt.min.css') }}" rel="stylesheet">
+<link rel="stylesheet" href="{{ asset('assets/css/select2.css') }}?v=2">
+<style>
+    #history .table { border-color: #bec9c4; }
+    #history .table td, #history .table th { padding: .75rem; white-space: normal; vertical-align: middle; }
+    #history .table th { white-space: nowrap; }
+    #history .destination, #history .summary { overflow-wrap: anywhere; min-width: 9rem; max-width: 24rem; }
+    #history .summary { min-width: 13rem; }
+    #history .select2-selection--single { height: 38px; border-color: #adb5bd; }
+    #history .select2-selection__rendered { line-height: 36px; }
+    #history .select2-selection__arrow { height: 36px; }
+    #history .history-action { background: none; border: 0; color: #125f94; font-size: .875rem; padding: .35rem 0; }
+    #history .history-action:hover { text-decoration: underline; }
+    .history-message { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 42vh; overflow: auto; }
+    @media(max-width: 767px) {
+        #history .history-action { min-height: 44px; }
+        #history .compact-status { display: grid; grid-template-columns: 1fr 1fr; gap: .65rem; border-top: 1px solid #d4dcda; padding-top: .5rem; }
+        #history .compact-status .destination { min-width: 0; }
+        #history .summary { min-width: 0; max-width: none; }
+        #history .table td, #history .table th { padding: .55rem; }
+    }
+</style>
 @endpush
+
 @push('js')
-<script src="{{asset('assets/js/cleave.min.js')}}"></script>
-<script src="{{asset('assets/js/dt5.min.js')}}"></script>
+<script src="{{ asset('assets/js/dt5.min.js') }}"></script>
+<script src="{{ asset('assets/plugins/select2/select2.full.min.js') }}"></script>
+<script src="{{ asset('assets/js/incremental-data-table.js') }}"></script>
 <script>
+(() => {
+    const channels = @js($channels);
+    const states = @js($states);
+    const colors = {sent: 'text-success', failed: 'text-danger'};
+    const escape = value => $('<div>').text(String(value ?? '')).html();
+    const progress = document.getElementById('progress');
+    const again = document.getElementById('retry-load');
+    const filters = $('#filters select').select2({width: '100%', minimumResultsForSearch: Infinity});
+    let before = null, exhausted = false, loading = null, blocked = false, timer, pendingReset = false;
+    const options = () => ({search: $('#search').val().trim(), state: $('#state').val(), channel: $('#channel').val()});
 
-    $('#data').DataTable();
+    function renderChannel(key, row) {
+        const entry = row[key];
+        if (!entry) return '—';
+        const retry = entry.retry
+            ? '<button class="history-action" data-retry="' + key + '" aria-label="Kirim ulang ' + channels[key] + ' nomor ' + row.id + '"><i class="fa fa-repeat me-1" aria-hidden="true"></i>Kirim ulang</button>'
+            : '';
+        return '<div class="destination"><strong class="' + colors[entry.state] + '">' + escape(states[entry.state]) +
+            '</strong><div class="small">' + escape(entry.title || entry.target) + '</div>' + retry + '</div>';
+    }
 
-    $(document).on('submit', '.resend-form', function(e){
-        e.preventDefault();
-        if (this.dataset.sending) {
+    const compact = window.matchMedia('(max-width: 767.98px)');
+    function summary(row) {
+        const text = Array.from(row.text);
+        const preview = escape(text.slice(0, 96).join('')) + (text.length > 96 ? '…' : '');
+        const time = compact.matches ? '<div class="small text-muted">' + escape(row.time) + '</div>' : '';
+        const status = compact.matches ? '<div class="compact-status">' + Object.entries(channels).map(([key, label]) =>
+            '<div><div class="small text-muted">' + label + '</div>' + renderChannel(key, row) + '</div>').join('') + '</div>' : '';
+        return '<div class="summary">' + time + '<strong>' + escape(row.category || 'Notifikasi') +
+            '</strong><div>' + preview + '</div><button class="history-action" data-detail>Detail #' + row.id + '</button>' + status + '</div>';
+    }
+
+    const table = createIncrementalDataTable('#messages', {
+        language: {emptyTable: 'Tidak ada notifikasi yang sesuai.'},
+        columns: [
+            {data: 'number', width: '5%'},
+            {data: 'time', visible: !compact.matches, width: '15%', render: time => escape(time || '—').replace(' ', '<br>')},
+            {data: null, width: '38%', render: summary},
+            ...Object.keys(channels).map(key => ({data: null, visible: !compact.matches, width: '21%', render: row => renderChannel(key, row)}))
+        ]
+    });
+    const {grid, body} = table;
+    compact.addEventListener('change', () => {
+        const top = body.scrollTop;
+        grid.columns([1, 3, 4]).visible(!compact.matches, false);
+        grid.rows().invalidate().draw(false);
+        grid.columns.adjust();
+        body.scrollTop = top;
+    });
+    const count = () => grid.rows().count();
+    const next = () => { if (table.nearEnd() && again.hidden) load(); };
+    function updateProgress() {
+        progress.textContent = count() + ' notifikasi' + (exhausted ? '' : ' · Gulir tabel untuk melihat lainnya');
+    }
+    async function load() {
+        if (loading || exhausted || blocked) return;
+        again.hidden = true;
+        progress.textContent = 'Memuat histori…';
+        const request = $.ajax({url: @js(route('histori-pesan')), data: {...options(), before}, dataType: 'json', headers: {Accept: 'application/json'}});
+        loading = request;
+        try {
+            const response = await request;
+            if (loading !== request) return;
+            const start = count();
+            table.add(response.rows.map((row, index) => ({...row, number: start + index + 1})));
+            before = response.before;
+            exhausted = before === null;
+            updateProgress();
+        } catch (error) {
+            if (loading !== request) return;
+            progress.textContent = 'Histori gagal dimuat.';
+            again.hidden = false;
+        } finally {
+            if (loading === request) {
+                loading = null;
+                requestAnimationFrame(next);
+            }
+        }
+    }
+    function reset() {
+        clearTimeout(timer);
+        if (blocked) {
+            pendingReset = true;
             return;
         }
-        Swal.fire({
-            title: 'Kirim ulang pesan ini?',
-            text: 'Hanya kanal yang belum terkirim yang akan dikirim ulang.',
-            icon: 'question',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#6c757d',
-            confirmButtonText: 'Ya, kirim ulang',
-            cancelButtonText: 'Batal'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                this.dataset.sending = '1';
-                $('#spinner').show();
-                this.submit();
+        pendingReset = false;
+        loading?.abort();
+        loading = null;
+        before = null;
+        exhausted = false;
+        grid.clear().draw();
+        body.scrollTop = 0;
+        load();
+    }
+    table.watch(next);
+    again.onclick = load;
+    filters.on('change', reset);
+    $('#filters').on('submit', event => { event.preventDefault(); reset(); });
+    $('#search').on('input', () => { clearTimeout(timer); timer = setTimeout(reset, 300); });
+
+    function detail(row) {
+        const content = document.createElement('div');
+        content.className = 'text-start fs-6';
+        for (const [key, label] of Object.entries(channels)) {
+            const entry = row[key];
+            if (!entry) continue;
+            const line = document.createElement('p');
+            const target = entry.title ? entry.title + ' (' + entry.target + ')' : entry.target;
+            line.textContent = [label, target, states[entry.state], entry.at].filter(Boolean).join(' · ');
+            content.append(line);
+        }
+        const message = document.createElement('div');
+        message.className = 'history-message border-top pt-3';
+        message.textContent = row.text;
+        content.append(message);
+        Swal.fire({titleText: 'Notifikasi #' + row.id, html: content, confirmButtonText: 'Tutup', width: '40rem'});
+    }
+
+    async function change(titleText, text, button, execute) {
+        if (blocked) return;
+        blocked = true;
+        try {
+            const result = await Swal.fire({titleText, text, showCancelButton: true, cancelButtonText: 'Batal', confirmButtonText: button});
+            if (!result.isConfirmed) return;
+            Swal.fire({titleText: 'Memproses…', showConfirmButton: false, allowOutsideClick: false, allowEscapeKey: false});
+            Swal.showLoading();
+            await execute();
+        } catch (error) {
+            const message = error.status === 409 ? 'Status pesan sudah berubah. Muat ulang histori.' :
+                error.status === 429 ? 'Terlalu banyak permintaan. Coba lagi nanti.' :
+                'Hasil belum terkonfirmasi. Muat ulang histori dan periksa tujuan sebelum mencoba lagi.';
+            await Swal.fire({icon: 'error', titleText: 'Permintaan gagal', text: message});
+        } finally {
+            blocked = false;
+            if (pendingReset) reset();
+            else requestAnimationFrame(next);
+        }
+    }
+    const headers = {'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'), Accept: 'application/json'};
+    $('#messages').on('click', 'button', function () {
+        const selected = grid.row(this.closest('tr'));
+        const row = selected.data();
+        if (this.hasAttribute('data-detail')) return detail(row);
+        const key = this.dataset.retry;
+        const entry = row[key];
+        if (!entry?.retry) return;
+        const identity = 'Notifikasi #' + row.id + ' ke ' + (entry.title || entry.target);
+        change('Kirim ulang via ' + channels[key] + '?', identity + '. Hanya kanal ini yang akan dikirim ulang.', 'Kirim ulang', async () => {
+            const result = await $.ajax({method: 'POST', url: row.url, headers, data: {channel: key}});
+            const top = body.scrollTop, left = body.scrollLeft;
+            const updated = result.row;
+            const filter = options();
+            const matches = Object.keys(channels).some(channel => (!filter.channel || filter.channel === channel)
+                && updated[channel] && (!filter.state || filter.state === updated[channel].state));
+            if (matches) {
+                selected.data({...updated, number: row.number}).draw(false);
+            } else {
+                selected.remove();
+                grid.rows().every(function (index, loop, position) { this.data().number = position + 1; });
+                grid.rows().invalidate().draw(false);
             }
+            body.scrollTop = top;
+            body.scrollLeft = left;
+            updateProgress();
+            await Swal.fire({icon: result.success ? 'success' : 'warning', titleText: channels[key] + ' · ' + states[updated[key].state],
+                text: 'Notifikasi #' + row.id + ' · ' + (entry.title || entry.target)});
         });
     });
-
-    $('#hapusForm').submit(function(e){
-            e.preventDefault();
-            Swal.fire({
-                title: 'Apakah data yakin menghapus Pesan Terkirim?',
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#6c757d',
-                confirmButtonText: 'Ya, simpan!'
-                }).then((result) => {
-                if (result.isConfirmed) {
-                    $('#spinner').show();
-                    this.submit();
-                }
-            })
+    document.getElementById('cleanup').onclick = () => change('Bersihkan histori terkirim?',
+        'Hapus permanen semua notifikasi yang berhasil di seluruh kanal tujuan, termasuk di luar filter. Pesan yang gagal tetap disimpan.', 'Hapus', async () => {
+            const result = await $.ajax({method: 'DELETE', url: @js(route('histori.delete-sended')), headers});
+            await Swal.fire({icon: 'success', titleText: result.count + ' notifikasi dihapus'});
+            pendingReset = true;
         });
-
+    reset();
+})();
 </script>
 @endpush

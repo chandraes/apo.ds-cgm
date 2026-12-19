@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\GroupWa;
 use App\Models\PesanWa;
 use App\Models\User;
+use App\Services\CompanyIdentity;
 use App\Services\TelegramSender;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\Client\Request;
@@ -102,22 +103,46 @@ class TelegramNotificationTest extends TestCase
         $group = $this->group('whatsapp', null);
         $url = route('pengaturan.wa.telegram', $group);
 
-        $this->patch($url, ['notification_mode' => 'telegram'])->assertSessionHasErrors('telegram_chat_id');
-        $this->patch($url, ['notification_mode' => 'both', 'telegram_chat_id' => '12345'])->assertSessionHasErrors('telegram_chat_id');
-        $this->patch($url, ['notification_mode' => 'sms', 'telegram_chat_id' => self::CHAT])->assertSessionHasErrors('notification_mode');
+        $this->patchJson($url, ['chat_id' => '12345'])->assertUnprocessable()->assertJsonValidationErrors('chat_id');
         Http::assertNothingSent();
 
-        $this->patch($url, ['notification_mode' => 'both', 'telegram_chat_id' => self::CHAT])->assertSessionHas('success');
-        $this->assertDatabaseHas('group_was', ['id' => $group->id, 'notification_mode' => 'both', 'telegram_chat_id' => self::CHAT, 'telegram_title' => 'Kas Besar TG']);
+        $this->patchJson($url, ['chat_id' => self::CHAT])->assertOk()->assertJson(['title' => 'Kas Besar TG', 'chat_id' => self::CHAT]);
+        $this->assertDatabaseHas('group_was', ['id' => $group->id, 'notification_mode' => 'whatsapp', 'telegram_chat_id' => self::CHAT, 'telegram_title' => 'Kas Besar TG']);
     }
 
-    public function test_resend_retries_only_the_failed_channel(): void
+    public function test_mode_switch_requires_a_mapped_channel_and_the_current_mode(): void
+    {
+        $this->actingAs(new User(['role' => 'admin', 'name' => 'Admin']));
+        $unmapped = $this->group('whatsapp', null);
+        $this->patchJson(route('pengaturan.wa.mode', $unmapped), ['mode' => 'both', 'previous' => 'whatsapp'])->assertJsonValidationErrors('mode');
+
+        $group = $this->group('whatsapp');
+        $url = route('pengaturan.wa.mode', $group);
+        $this->patchJson($url, ['mode' => 'both', 'previous' => 'telegram'])->assertConflict();
+        $this->patchJson($url, ['mode' => 'both', 'previous' => 'whatsapp'])->assertOk()->assertJson(['mode' => 'both']);
+        $this->patchJson($url, ['mode' => 'off', 'previous' => 'both'])->assertOk();
+
+        Http::fake();
+        $this->assertTrue($group->fresh()->sendWa('120@g.us', 'Halo'));
+        Http::assertNothingSent();
+        $this->assertDatabaseMissing('pesan_was', ['pesan' => '*'.CompanyIdentity::current()['app_singkatan']."*\nHalo"]);
+    }
+
+    public function test_history_lists_channel_states_and_resends_only_the_failed_channel(): void
     {
         $this->actingAs(new User(['role' => 'admin', 'name' => 'Admin']));
         Http::fake(['api.telegram.org/*' => Http::response(self::sent())]);
-        $message = PesanWa::create(['pesan' => 'Halo', 'tujuan' => '120@g.us', 'status' => 1, 'telegram_chat_id' => self::CHAT, 'telegram_status' => false]);
+        $this->group('both');
+        $message = PesanWa::create(['pesan' => 'Halo uji histori', 'tujuan' => '120@g.us', 'status' => 1, 'telegram_chat_id' => self::CHAT, 'telegram_status' => false]);
 
-        $this->post(route('histori.resend', $message))->assertSessionHas('success');
+        $this->getJson(route('histori-pesan', ['channel' => 'telegram', 'state' => 'failed', 'search' => 'uji histori']))->assertOk()
+            ->assertJsonPath('rows.0.id', $message->id)
+            ->assertJsonPath('rows.0.whatsapp.state', 'sent')
+            ->assertJsonPath('rows.0.telegram', ['state' => 'failed', 'at' => $message->updated_at->format('d/m/Y H:i:s'), 'title' => 'TG Uji', 'target' => self::CHAT, 'retry' => true]);
+
+        $this->postJson(route('histori.resend', $message), ['channel' => 'whatsapp'])->assertConflict();
+        $this->postJson(route('histori.resend', $message), ['channel' => 'telegram'])->assertOk()
+            ->assertJsonPath('success', true)->assertJsonPath('row.telegram.state', 'sent');
 
         Http::assertSentCount(1);
         $this->assertTrue($message->fresh()->telegram_status);
