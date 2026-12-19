@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-use App\Services\CompanyIdentity;
 use App\Services\GroupNotification;
 use App\Services\StarSender;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -38,11 +37,11 @@ class GroupWa extends Model
     }
 
     /**
-     * Pintu masuk lama dari form transaksi: tambahkan identitas aplikasi lalu kirim sesuai kanal grup ini.
+     * Pintu masuk lama dari form transaksi; nama aplikasi tidak ditambahkan karena sudah tercermin dari nama grup.
      */
     public function sendWa($tujuan, $pesan): bool
     {
-        return $this->notifyGroup('*'.CompanyIdentity::current()['app_singkatan']."*\n".$pesan);
+        return $this->notifyGroup($pesan);
     }
 
     public function sendRecordedMessage(PesanWa $message): bool
