@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 class InvoicePpn extends Model
 {
     use HasFactory;
+
     protected $guarded = ['id'];
 
     public function invoicePpnDetail()
@@ -49,7 +50,7 @@ class InvoicePpn extends Model
     {
         $penyesuaian = str_replace('.', '', $data['penyesuaian']);
         $customer = Customer::find($customer_id);
-        $db = new Transaksi();
+        $db = new Transaksi;
         $dbKasBesar = new KasBesar;
         $dbKasSupplier = new KasSupplier;
 
@@ -67,7 +68,7 @@ class InvoicePpn extends Model
         $data['bulan'] = Carbon::parse($invoiceData['tanggal'])->locale('id')->monthName;
         $data['tahun'] = Carbon::parse($invoiceData['tanggal'])->year;
 
-        $kasData['uraian'] = 'PPN '.$data['bulan'].' '. $customer->singkatan;
+        $kasData['uraian'] = 'PPN '.$data['bulan'].' '.$customer->singkatan;
         $kasData['nominal_transaksi'] = $total_ppn;
 
         try {
@@ -95,7 +96,7 @@ class InvoicePpn extends Model
 
             DB::commit();
 
-            $ppn = new PpnKeluaran();
+            $ppn = new PpnKeluaran;
 
             $totalPpn = $ppn->where('is_finish', 0)->sum('nominal');
 
@@ -104,37 +105,37 @@ class InvoicePpn extends Model
             $totalTagihan = $db->totalTagihan()->sum('total_tagihan');
             $totalTitipan = $dbKasSupplier->saldoTitipan() ?? 0;
 
-            $total_profit_bulan = ($totalTitipan+$totalTagihan+$last)-($modalInvestor+$totalPpn);
+            $total_profit_bulan = ($totalTitipan + $totalTagihan + $last) - ($modalInvestor + $totalPpn);
 
             $dbWa = new GroupWa;
 
             $group = $dbWa->where('untuk', 'kas-besar')->first();
 
-            $pesan =    "🔵🔵🔵🔵🔵🔵🔵🔵🔵\n".
+            $pesan = "🔵🔵🔵🔵🔵🔵🔵🔵🔵\n".
                         "*Form PPn Customer*\n".
                         "🔵🔵🔵🔵🔵🔵🔵🔵🔵\n\n".
-                        "Uraian :  PPn ".$data['bulan'].' '. $data['tahun']."\n\n".
-                        "Customer : ".$invoice->customer->nama."\n\n".
-                        "Nilai :  *Rp. ".number_format($store->nominal_transaksi, 0, ',', '.')."*\n\n".
+                        'Uraian :  PPn '.$data['bulan'].' '.$data['tahun']."\n\n".
+                        'Customer : '.$invoice->customer->nama."\n\n".
+                        'Nilai :  *Rp. '.number_format($store->nominal_transaksi, 0, ',', '.')."*\n\n".
                         "Ditransfer ke rek:\n\n".
-                        "Bank      : ".$store->bank."\n".
-                        "Nama    : ".$store->nama_rek."\n".
-                        "No. Rek : ".$store->no_rek."\n\n".
+                        'Bank      : '.$store->bank."\n".
+                        'Nama    : '.$store->nama_rek."\n".
+                        'No. Rek : '.$store->no_rek."\n\n".
                         "==========================\n".
                         "Sisa Saldo Kas Besar : \n".
-                        "Rp. ".number_format($store->saldo, 0, ',', '.')."\n\n".
-                        "Total Profit Saat Ini :" ."\n".
-                        "Rp. ".number_format($total_profit_bulan, 0,',','.')."\n\n".
+                        'Rp. '.number_format($store->saldo, 0, ',', '.')."\n\n".
+                        'Total Profit Saat Ini :'."\n".
+                        'Rp. '.number_format($total_profit_bulan, 0, ',', '.')."\n\n".
                         "Total PPN Belum Disetor : \n".
-                        "Rp. ".number_format($totalPpn, 0, ',', '.')."\n\n".
+                        'Rp. '.number_format($totalPpn, 0, ',', '.')."\n\n".
                         "Total Modal Investor : \n".
-                        "Rp. ".number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
+                        'Rp. '.number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
                         "Terima kasih 🙏🙏🙏\n";
 
-            $send = $dbWa->sendWa($group->nama_group, $pesan);
+            $send = $group->sendWa($group->nama_group, $pesan);
 
         } catch (\Throwable $th) {
-            //throw $th;
+            // throw $th;
             DB::rollBack();
 
             return [

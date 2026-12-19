@@ -2,15 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\KasBesar;
-use App\Models\Rekening;
-use App\Models\KasSupplier;
-use App\Models\Transaksi;
-use App\Models\InvoicePpn;
-use App\Services\StarSender;
-use App\Models\PesanWa;
 use App\Models\GroupWa;
+use App\Models\InvoicePpn;
+use App\Models\KasBesar;
+use App\Models\KasSupplier;
 use App\Models\Legalitas\LegalitasDokumen;
+use App\Models\Rekening;
+use App\Models\Transaksi;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -18,14 +16,14 @@ class FormDepositController extends Controller
 {
     public function masuk()
     {
-        $db = new KasBesar();
+        $db = new KasBesar;
         $nomor = $db->nomorDeposit();
 
         $rekening = Rekening::where('untuk', 'kas-besar')->first();
 
         return view('billing.form-deposit.masuk', [
             'rekening' => $rekening,
-            'nomor' => $nomor
+            'nomor' => $nomor,
         ]);
     }
 
@@ -42,7 +40,7 @@ class FormDepositController extends Controller
         $data['nominal_transaksi'] = str_replace('.', '', $data['nominal_transaksi']);
         $data['modal_investor'] = -$data['nominal_transaksi'];
 
-        $kasBesar = new KasBesar();
+        $kasBesar = new KasBesar;
         $kasSupplier = new KasSupplier;
         $transaksi = new Transaksi;
         $ppn = new InvoicePpn;
@@ -68,18 +66,18 @@ class FormDepositController extends Controller
         $totalTagihan = $transaksi->totalTagihan()->sum('total_tagihan');
         $totalTitipan = $kasSupplier->saldoTitipan() ?? 0;
 
-        $total_profit_bulan = ($totalTitipan+$totalTagihan+$last)-($modalInvestor+$totalPpn);
+        $total_profit_bulan = ($totalTitipan + $totalTagihan + $last) - ($modalInvestor + $totalPpn);
 
         $checkLegalitas = LegalitasDokumen::whereNotNull('tanggal_expired')
-        ->where('tanggal_expired', '<', Carbon::now()->addDays(45))->get();
+            ->where('tanggal_expired', '<', Carbon::now()->addDays(45))->get();
 
         $addPesan = '';
 
-        if($checkLegalitas->count() > 0){
+        if ($checkLegalitas->count() > 0) {
             $addPesan = "\n==========================\nWARNING : \n";
             $no = 1;
-            foreach($checkLegalitas as $legalitas){
-                $addPesan .= $no++.". ".$legalitas->nama." - ".date('d-m-Y', strtotime($legalitas->tanggal_expired))."\n";
+            foreach ($checkLegalitas as $legalitas) {
+                $addPesan .= $no++.'. '.$legalitas->nama.' - '.date('d-m-Y', strtotime($legalitas->tanggal_expired))."\n";
             }
         }
 
@@ -87,28 +85,28 @@ class FormDepositController extends Controller
 
         $group = $dbWa->where('untuk', 'kas-besar')->first();
 
-        $pesan =    "🔵🔵🔵🔵🔵🔵🔵🔵🔵\n".
+        $pesan = "🔵🔵🔵🔵🔵🔵🔵🔵🔵\n".
                     "*Form Permintaan Deposit*\n".
                     "🔵🔵🔵🔵🔵🔵🔵🔵🔵\n\n".
-                    "*D".$store->nomor_deposit."*\n\n".
-                    "Nilai :  *Rp. ".number_format($data['nominal_transaksi'], 0, ',', '.')."*\n\n".
+                    '*D'.$store->nomor_deposit."*\n\n".
+                    'Nilai :  *Rp. '.number_format($data['nominal_transaksi'], 0, ',', '.')."*\n\n".
                     "Ditransfer ke rek:\n\n".
-                    "Bank      : ".$data['bank']."\n".
-                    "Nama    : ".$data['nama_rek']."\n".
-                    "No. Rek : ".$data['no_rek']."\n\n".
+                    'Bank      : '.$data['bank']."\n".
+                    'Nama    : '.$data['nama_rek']."\n".
+                    'No. Rek : '.$data['no_rek']."\n\n".
                     "==========================\n".
                     "Sisa Saldo Kas Besar : \n".
-                    "Rp. ".number_format($store->saldo, 0, ',', '.')."\n\n".
-                    "Total Profit Saat Ini :" ."\n".
-                    "Rp. ".number_format($total_profit_bulan, 0,',','.')."\n\n".
+                    'Rp. '.number_format($store->saldo, 0, ',', '.')."\n\n".
+                    'Total Profit Saat Ini :'."\n".
+                    'Rp. '.number_format($total_profit_bulan, 0, ',', '.')."\n\n".
                     "Total PPN Belum Disetor : \n".
-                    "Rp. ".number_format($totalPpn, 0, ',', '.')."\n\n".
+                    'Rp. '.number_format($totalPpn, 0, ',', '.')."\n\n".
                     "Total Modal Investor : \n".
-                    "Rp. ".number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
+                    'Rp. '.number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
                     "Terima kasih 🙏🙏🙏\n".
                     $addPesan;
 
-        $send = $dbWa->sendWa($group->nama_group, $pesan);
+        $send = $group->sendWa($group->nama_group, $pesan);
 
         return redirect()->route('billing')->with('success', 'Berhasil menambahkan data');
     }
@@ -118,7 +116,7 @@ class FormDepositController extends Controller
         $rekening = Rekening::where('untuk', 'withdraw')->first();
 
         return view('billing.form-deposit.keluar', [
-            'rekening' => $rekening
+            'rekening' => $rekening,
         ]);
     }
 
@@ -144,14 +142,14 @@ class FormDepositController extends Controller
         $ppn = new InvoicePpn;
         $last = $kasBesar->lastKasBesar();
 
-        if($last == null || $last->saldo < $data['nominal_transaksi']){
+        if ($last == null || $last->saldo < $data['nominal_transaksi']) {
 
             return redirect()->back()->with('error', 'Saldo Kas Besar Tidak Cukup');
 
-        }else{
+        } else {
             $data['saldo'] = $last->saldo - $data['nominal_transaksi'];
             $data['modal_investor'] = $data['nominal_transaksi'];
-            $data['modal_investor_terakhir']= $last->modal_investor_terakhir + $data['nominal_transaksi'];
+            $data['modal_investor_terakhir'] = $last->modal_investor_terakhir + $data['nominal_transaksi'];
         }
 
         $store = KasBesar::create($data);
@@ -162,7 +160,7 @@ class FormDepositController extends Controller
         $totalTagihan = $transaksi->totalTagihan()->sum('total_tagihan');
         $totalTitipan = $kasSupplier->saldoTitipan() ?? 0;
 
-        $total_profit_bulan = ($totalTitipan+$totalTagihan+$last)-($modalInvestor+$totalPpn);
+        $total_profit_bulan = ($totalTitipan + $totalTagihan + $last) - ($modalInvestor + $totalPpn);
 
         $dbWa = new GroupWa;
 
@@ -171,38 +169,37 @@ class FormDepositController extends Controller
         $checkLegalitas = LegalitasDokumen::whereNotNull('tanggal_expired')
             ->where('tanggal_expired', '<', Carbon::now()->addDays(45))->get();
 
-            $addPesan = '';
+        $addPesan = '';
 
-            if($checkLegalitas->count() > 0){
-                $addPesan = "\n==========================\nWARNING : \n";
-                $no = 1;
-                foreach($checkLegalitas as $legalitas){
-                    $addPesan .= $no++.". ".$legalitas->nama." - ".date('d-m-Y', strtotime($legalitas->tanggal_expired))."\n";
-                }
+        if ($checkLegalitas->count() > 0) {
+            $addPesan = "\n==========================\nWARNING : \n";
+            $no = 1;
+            foreach ($checkLegalitas as $legalitas) {
+                $addPesan .= $no++.'. '.$legalitas->nama.' - '.date('d-m-Y', strtotime($legalitas->tanggal_expired))."\n";
             }
+        }
 
-        $pesan =    "🔴🔴🔴🔴🔴🔴🔴🔴🔴\n".
+        $pesan = "🔴🔴🔴🔴🔴🔴🔴🔴🔴\n".
                     "*Form Pengembalian Deposit*\n".
                     "🔴🔴🔴🔴🔴🔴🔴🔴🔴\n\n".
-                    "Nilai :  *Rp. ".number_format($data['nominal_transaksi'], 0, ',', '.')."*\n\n".
+                    'Nilai :  *Rp. '.number_format($data['nominal_transaksi'], 0, ',', '.')."*\n\n".
                     "Ditransfer ke rek:\n\n".
-                    "Bank      : ".$data['bank']."\n".
-                    "Nama    : ".$data['nama_rek']."\n".
-                    "No. Rek : ".$data['no_rek']."\n\n".
+                    'Bank      : '.$data['bank']."\n".
+                    'Nama    : '.$data['nama_rek']."\n".
+                    'No. Rek : '.$data['no_rek']."\n\n".
                     "==========================\n".
                     "Sisa Saldo Kas Besar : \n".
-                    "Rp. ".number_format($store->saldo, 0, ',', '.')."\n\n".
-                    "Total Profit Saat Ini :" ."\n".
-                    "Rp. ".number_format($total_profit_bulan, 0,',','.')."\n\n".
+                    'Rp. '.number_format($store->saldo, 0, ',', '.')."\n\n".
+                    'Total Profit Saat Ini :'."\n".
+                    'Rp. '.number_format($total_profit_bulan, 0, ',', '.')."\n\n".
                     "Total PPN Belum Disetor : \n".
-                    "Rp. ".number_format($totalPpn, 0, ',', '.')."\n\n".
+                    'Rp. '.number_format($totalPpn, 0, ',', '.')."\n\n".
                     "Total Modal Investor : \n".
-                    "Rp. ".number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
+                    'Rp. '.number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n".
                     "Terima kasih 🙏🙏🙏\n".
                     $addPesan;
 
-        $send = $dbWa->sendWa($group->nama_group, $pesan);
-
+        $send = $group->sendWa($group->nama_group, $pesan);
 
         return redirect()->route('billing')->with('success', 'Data berhasil disimpan');
     }

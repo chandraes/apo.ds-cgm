@@ -3,7 +3,7 @@
 <div class="container">
     <div class="row justify-content-center">
         <div class="col-md-12 text-center">
-            <h1><u>GROUP WHATSAPP</u></h1>
+            <h1><u>GROUP NOTIFIKASI</u></h1>
         </div>
     </div>
     <div class="flex-row justify-content-between mt-3">
@@ -33,15 +33,18 @@
     </div>
 </div>
 @endif
-{{-- if success has any --}}
+@include('swal')
 @include('pengaturan.wa.edit')
+@include('pengaturan.wa.telegram')
 <div class="container mt-5 table-responsive">
     <table class="table table-bordered table-hover" id="data">
-        <thead class="table-warning bg-gradient">
+        <thead class="table-success">
             <tr>
                 <th class="text-center align-middle" style="width: 5%">NO</th>
                 <th class="text-center align-middle">UNTUK</th>
-                <th class="text-center align-middle">NAMA GROUP</th>
+                <th class="text-center align-middle">MODE</th>
+                <th class="text-center align-middle">GROUP WHATSAPP</th>
+                <th class="text-center align-middle">GROUP TELEGRAM</th>
                 <th class="text-center align-middle">ACT</th>
             </tr>
         </thead>
@@ -50,12 +53,33 @@
             <tr>
                 <td class="text-center align-middle">{{$loop->iteration}}</td>
                 <td class="text-center align-middle">{{strtoupper($d->untuk)}}</td>
+                <td class="text-center align-middle">{{\App\Models\GroupWa::MODES[$d->notification_mode] ?? $d->notification_mode}}</td>
                 <td class="text-center align-middle">{{$d->group_id}}</td>
                 <td class="text-center align-middle">
-                    <div class="d-flex justify-content-center">
-                        <button type="button" class="btn btn-primary m-2" data-bs-toggle="modal"
-                            data-bs-target="#editWa" onclick="editWa({{$d}}, {{$d->id}})"><i
-                                class="fa fa-edit"></i></button>
+                    @if ($d->telegram_chat_id)
+                    <div>{{$d->telegram_title}}</div>
+                    <small class="text-muted">{{$d->telegram_chat_id}}</small>
+                    @else
+                    -
+                    @endif
+                </td>
+                <td class="text-center align-middle">
+                    <div class="d-flex justify-content-center flex-wrap gap-2">
+                        <button type="button" class="btn btn-primary" data-bs-toggle="modal"
+                            data-bs-target="#editWa" onclick="editWa({{$d}}, {{$d->id}})" title="Ubah grup WhatsApp"><i
+                                class="fa fa-whatsapp"></i> WA</button>
+                        <button type="button" class="btn btn-info text-white" data-bs-toggle="modal"
+                            data-bs-target="#editTelegram" title="Ubah mode dan grup Telegram"
+                            onclick="editTelegram(@js(['id' => $d->id, 'untuk' => strtoupper($d->untuk), 'mode' => $d->notification_mode, 'chat' => (string) $d->telegram_chat_id, 'title' => $d->telegram_title]))"><i
+                                class="fa fa-telegram"></i> Telegram</button>
+                        @if ($d->telegram_chat_id)
+                        <form action="{{route('pengaturan.wa.telegram-test', $d->id)}}" method="post" class="telegram-test-form"
+                            data-untuk="{{strtoupper($d->untuk)}}" data-title="{{$d->telegram_title}}">
+                            @csrf
+                            <button type="submit" class="btn btn-outline-success" title="Kirim pesan uji ke grup Telegram"><i
+                                    class="fa fa-paper-plane"></i> Uji</button>
+                        </form>
+                        @endif
                     </div>
 
                 </td>
@@ -68,10 +92,12 @@
 @endsection
 @push('css')
 <link href="{{asset('assets/css/dt.min.css')}}" rel="stylesheet">
+<link href="{{asset('assets/css/select2.css')}}" rel="stylesheet">
 @endpush
 @push('js')
 <script src="{{asset('assets/js/cleave.min.js')}}"></script>
 <script src="{{asset('assets/js/dt5.min.js')}}"></script>
+<script src="{{asset('assets/plugins/select2/select2.full.min.js')}}"></script>
 <script>
 
     function funSelect(){
@@ -125,6 +151,83 @@
             }
         });
     }
+
+    function editTelegram(group) {
+        document.getElementById('telegramForm').action = '/pengaturan/wa/' + group.id + '/telegram';
+        document.getElementById('telegram_untuk').value = group.untuk;
+        $('#notification_mode').val(group.mode).trigger('change');
+        document.getElementById('telegram_chat_id').value = group.chat;
+        $('#telegram_recent').empty().append(new Option('Pilih grup yang baru berinteraksi dengan bot', ''));
+        document.getElementById('telegram_hint').textContent = group.title ? 'Grup saat ini: ' + group.title : '';
+    }
+
+    $('#notification_mode, #telegram_recent').select2({dropdownParent: $('#editTelegram'), width: '100%'});
+
+    $('#telegram_recent').on('change', function () {
+        if (this.value) {
+            document.getElementById('telegram_chat_id').value = this.value;
+        }
+    });
+
+    $('#telegramSearch').on('click', function () {
+        const button = $(this).prop('disabled', true);
+        $.getJSON("{{ route('pengaturan.wa.telegram-groups') }}")
+            .done(function (groups) {
+                const select = $('#telegram_recent').empty().append(new Option(groups.length ? 'Pilih grup' : 'Tidak ada grup baru. Kirim pesan di grup lalu cari lagi.', ''));
+                groups.forEach((group) => select.append(new Option(group.title + ' (' + group.id + ')', group.id)));
+                select.trigger('change');
+            })
+            .fail(function (xhr) {
+                Swal.fire({icon: 'error', titleText: 'Gagal mencari grup', text: xhr.responseJSON?.message ?? 'Coba lagi atau isi Chat ID secara manual.'});
+            })
+            .always(() => button.prop('disabled', false));
+    });
+
+    $('#telegramForm').submit(function (e) {
+        e.preventDefault();
+        if (this.dataset.sending) {
+            return;
+        }
+        Swal.fire({
+            title: 'Simpan pengaturan Telegram?',
+            text: 'Grup ' + document.getElementById('telegram_untuk').value + ' akan memakai mode ' + $('#notification_mode option:selected').text() + '.',
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: 'Ya, simpan!',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                this.dataset.sending = '1';
+                $('#spinner').show();
+                this.submit();
+            }
+        });
+    });
+
+    $('.telegram-test-form').submit(function (e) {
+        e.preventDefault();
+        if (this.dataset.sending) {
+            return;
+        }
+        Swal.fire({
+            title: 'Kirim pesan uji?',
+            text: 'Pesan uji tanpa data transaksi akan dikirim ke grup Telegram ' + this.dataset.title + ' (' + this.dataset.untuk + ').',
+            icon: 'question',
+            showCancelButton: true,
+            confirmButtonColor: '#3085d6',
+            cancelButtonColor: '#6c757d',
+            confirmButtonText: 'Ya, kirim',
+            cancelButtonText: 'Batal'
+        }).then((result) => {
+            if (result.isConfirmed) {
+                this.dataset.sending = '1';
+                $('#spinner').show();
+                this.submit();
+            }
+        });
+    });
 
     $('#data').DataTable({
         paging: false,

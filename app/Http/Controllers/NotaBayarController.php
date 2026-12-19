@@ -139,7 +139,7 @@ class NotaBayarController extends Controller
                     "Total Modal Investor : \n".
                     'Rp. '.number_format($store->modal_investor_terakhir, 0, ',', '.')."\n\n";
                 }
-                if (! $group?->nama_group || ! $group->sendWa($group->nama_group, $text.$end)) {
+                if (! $group || ! $group->sendWa($group->nama_group, $text.$end)) {
                     $failed[] = $label;
                 }
             } catch (\Throwable $error) {

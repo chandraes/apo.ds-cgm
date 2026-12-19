@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Services\CompanyIdentity;
-use App\Services\StarSender;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -11,24 +10,39 @@ class GroupWa extends Model
 {
     use HasFactory;
 
+    public const MODES = ['whatsapp' => 'WhatsApp', 'telegram' => 'Telegram', 'both' => 'WhatsApp + Telegram'];
+
     protected $guarded = ['id'];
 
-    public function sendWa($tujuan, $pesan)
+    public function usesWhatsApp(): bool
     {
-        $pesan = '*'.CompanyIdentity::current()['app_singkatan']."*\n".$pesan;
+        return in_array($this->notification_mode ?? 'whatsapp', ['whatsapp', 'both'], true);
+    }
+
+    public function usesTelegram(): bool
+    {
+        return in_array($this->notification_mode, ['telegram', 'both'], true);
+    }
+
+    /**
+     * Kirim notifikasi grup ke kanal sesuai mode grup ini.
+     */
+    public function sendWa($tujuan, $pesan): bool
+    {
+        $whatsapp = $this->usesWhatsApp();
+        $telegram = $this->usesTelegram();
+
         $storeWa = PesanWa::create([
-            'pesan' => $pesan,
-            'tujuan' => $tujuan,
-            'status' => 0,
+            'pesan' => '*'.CompanyIdentity::current()['app_singkatan']."*\n".$pesan,
+            'tujuan' => $whatsapp ? (string) $tujuan : '',
+            'status' => ! $whatsapp,
+            'telegram_chat_id' => $telegram ? $this->telegram_chat_id : null,
+            'telegram_status' => $telegram ? false : null,
         ]);
 
-        $send = new StarSender($tujuan, $pesan);
-        $res = $send->sendGroup();
+        $whatsappOk = ! $whatsapp || $storeWa->deliverWhatsApp();
+        $telegramOk = ! $telegram || $storeWa->deliverTelegram();
 
-        if ($res) {
-            $storeWa->update(['status' => 1]);
-        }
-
-        return $res;
+        return $whatsappOk && $telegramOk;
     }
 }

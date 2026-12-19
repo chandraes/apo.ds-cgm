@@ -1,8 +1,11 @@
 <?php
 
 return [
-    'starsender' => ['key' => env('STARSENDER_KEY')],
+    'telegram' => [
+        'token' => env('TELEGRAM_BOT_TOKEN'),
+    ],
 
+    'starsender' => ['key' => env('STARSENDER_KEY')],
 
     /*
     |--------------------------------------------------------------------------
