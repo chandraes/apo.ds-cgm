@@ -17,7 +17,7 @@
     <form id="filters" class="row g-2 align-items-end mb-3">
         <div class="col-12 col-md-4">
             <label for="search" class="form-label">Cari notifikasi</label>
-            <input id="search" class="form-control" type="search" maxlength="100" placeholder="Isi pesan">
+            <input id="search" class="form-control" type="search" maxlength="100" placeholder="Pesan, kategori, atau tujuan">
         </div>
         <div class="col-6 col-md-3">
             <label for="channel" class="form-label">Kanal</label>
@@ -65,7 +65,7 @@
             <i class="fa fa-trash me-1" aria-hidden="true"></i> Bersihkan yang terkirim
         </button>
     </div>
-    <p class="small text-muted mt-3">Terkirim berarti penyedia menerima pesan. Tanda — berarti kanal tidak digunakan. Periksa grup tujuan sebelum mengirim ulang pesan yang gagal.</p>
+    <p class="small text-muted mt-3">Terkirim berarti penyedia menerima pesan. Tanda — berarti kanal tidak digunakan. Periksa pesan dengan hasil yang belum pasti langsung di tujuan.</p>
 </div>
 @endsection
 
@@ -102,7 +102,7 @@
 (() => {
     const channels = @js($channels);
     const states = @js($states);
-    const colors = {sent: 'text-success', failed: 'text-danger'};
+    const colors = {unlinked: 'text-muted', queued: 'text-muted', retry: 'text-primary', cancelled: 'text-muted', sent: 'text-success', failed: 'text-danger', unknown: 'text-dark', sending: 'text-muted'};
     const escape = value => $('<div>').text(String(value ?? '')).html();
     const progress = document.getElementById('progress');
     const again = document.getElementById('retry-load');
@@ -115,9 +115,14 @@
         if (!entry) return '—';
         const retry = entry.retry
             ? '<button class="history-action" data-retry="' + key + '" aria-label="Kirim ulang ' + channels[key] + ' nomor ' + row.id + '"><i class="fa fa-repeat me-1" aria-hidden="true"></i>Kirim ulang</button>'
-            : '';
-        return '<div class="destination"><strong class="' + colors[entry.state] + '">' + escape(states[entry.state]) +
-            '</strong><div class="small">' + escape(entry.title || entry.target) + '</div>' + retry + '</div>';
+            : entry.state === 'failed' ? '<small class="text-muted">Periksa pemetaan kanal</small>' : '';
+        const review = entry.review ? '<div class="d-flex flex-wrap gap-2 mt-1">' +
+            '<button class="history-action" data-received="' + key + '">Tandai diterima</button>' +
+            (entry.resend_unknown ? '<button class="history-action" data-missing="' + key + '">Kirim ulang</button>' : '') + '</div>' : '';
+        const timing = entry.next ? '<div class="small text-muted">Jadwal ' + escape(entry.next) + '</div>' : '';
+        const part = entry.part ? ' · Bagian ' + escape(entry.part) : '';
+        return '<div class="destination"><strong class="' + colors[entry.state] + '">' + escape(states[entry.state]) + part +
+            '</strong><div class="small">' + escape(entry.title || entry.target) + '</div>' + timing + retry + review + '</div>';
     }
 
     const compact = window.matchMedia('(max-width: 767.98px)');
@@ -127,7 +132,7 @@
         const time = compact.matches ? '<div class="small text-muted">' + escape(row.time) + '</div>' : '';
         const status = compact.matches ? '<div class="compact-status">' + Object.entries(channels).map(([key, label]) =>
             '<div><div class="small text-muted">' + label + '</div>' + renderChannel(key, row) + '</div>').join('') + '</div>' : '';
-        return '<div class="summary">' + time + '<strong>' + escape(row.category || 'Notifikasi') +
+        return '<div class="summary">' + time + '<strong>' + escape(row.category || 'WhatsApp') +
             '</strong><div>' + preview + '</div><button class="history-action" data-detail>Detail #' + row.id + '</button>' + status + '</div>';
     }
 
@@ -157,7 +162,7 @@
         if (loading || exhausted || blocked) return;
         again.hidden = true;
         progress.textContent = 'Memuat histori…';
-        const request = $.ajax({url: @js(route('histori-pesan')), data: {...options(), before}, dataType: 'json', headers: {Accept: 'application/json'}});
+        const request = $.getJSON(@js(route('histori-pesan')), {...options(), before});
         loading = request;
         try {
             const response = await request;
@@ -207,8 +212,42 @@
             if (!entry) continue;
             const line = document.createElement('p');
             const target = entry.title ? entry.title + ' (' + entry.target + ')' : entry.target;
-            line.textContent = [label, target, states[entry.state], entry.at].filter(Boolean).join(' · ');
+            line.textContent = [label, target, states[entry.state], entry.at, entry.attempts ? entry.attempts + ' percobaan' : 'Histori lama',
+                entry.part ? 'Bagian ' + entry.part : null, entry.reason, entry.next ? 'Jadwal ' + entry.next : null,
+                entry.message_id ? 'ID pesan ' + entry.message_id : null].filter(Boolean).join(' · ');
             content.append(line);
+        }
+        if (row.attempts_url) {
+            const log = document.createElement('div');
+            log.className = 'border-top py-2 small';
+            content.append(log);
+            const loadAttempts = async () => {
+                log.textContent = 'Memuat riwayat percobaan…';
+                try {
+                    const attempts = await $.getJSON(row.attempts_url);
+                    log.textContent = attempts.length ? 'Riwayat percobaan' : 'Belum ada rincian percobaan untuk notifikasi ini.';
+                    const decisions = {received: 'Dikonfirmasi diterima', missing: 'Dikonfirmasi belum diterima dan diminta kirim ulang', retry: 'Diminta kirim ulang'};
+                    for (const item of attempts) {
+                        const line = document.createElement('div');
+                        line.className = 'my-2';
+                        line.textContent = [channels[item.channel] + ' #' + item.attempt, item.attempted_at,
+                            item.part ? 'Bagian ' + item.part : null, states[item.outcome], item.reason,
+                            item.http_status ? 'HTTP ' + item.http_status : null, item.curl_errno ? 'cURL ' + item.curl_errno : null,
+                            item.duration_ms != null ? item.duration_ms + ' ms' : null,
+                            item.decision ? decisions[item.decision] + ' oleh operator #' + item.operator_id + ' pada ' + item.reviewed_at : null
+                        ].filter(Boolean).join(' · ');
+                        log.append(line);
+                    }
+                } catch {
+                    log.textContent = 'Riwayat gagal dimuat. ';
+                    const retry = document.createElement('button');
+                    retry.className = 'history-action';
+                    retry.textContent = 'Coba lagi';
+                    retry.onclick = loadAttempts;
+                    log.append(retry);
+                }
+            };
+            loadAttempts();
         }
         const message = document.createElement('div');
         message.className = 'history-message border-top pt-3';
@@ -227,8 +266,7 @@
             Swal.showLoading();
             await execute();
         } catch (error) {
-            const message = error.status === 409 ? 'Status pesan sudah berubah. Muat ulang histori.' :
-                error.status === 429 ? 'Terlalu banyak permintaan. Coba lagi nanti.' :
+            const message = error.status === 409 ? 'Status atau tujuan sudah berubah. Muat ulang histori.' :
                 'Hasil belum terkonfirmasi. Muat ulang histori dan periksa tujuan sebelum mencoba lagi.';
             await Swal.fire({icon: 'error', titleText: 'Permintaan gagal', text: message});
         } finally {
@@ -242,12 +280,24 @@
         const selected = grid.row(this.closest('tr'));
         const row = selected.data();
         if (this.hasAttribute('data-detail')) return detail(row);
-        const key = this.dataset.retry;
+        const key = this.dataset.retry || this.dataset.received || this.dataset.missing;
         const entry = row[key];
-        if (!entry?.retry) return;
-        const identity = 'Notifikasi #' + row.id + ' ke ' + (entry.title || entry.target);
-        change('Kirim ulang via ' + channels[key] + '?', identity + '. Hanya kanal ini yang akan dikirim ulang.', 'Kirim ulang', async () => {
-            const result = await $.ajax({method: 'POST', url: row.url, headers, data: {channel: key}});
+        if (!entry?.retry && !entry?.review) return;
+        const received = this.hasAttribute('data-received');
+        const button = received ? 'Tandai diterima' : 'Kirim ulang';
+        const title = received ? 'Pesan ' + channels[key] + ' sudah diterima?' : 'Kirim ulang via ' + channels[key] + '?';
+        const data = {channel: key, attempt: entry.attempts};
+        let notice = 'Hanya kanal ini yang akan dikirim ulang.';
+        if (entry.review) {
+            data.decision = received ? 'received' : 'missing';
+            data.confirmed = 1;
+            notice = received ? 'Konfirmasikan hanya jika pesan sudah terlihat di tujuan. Bagian ini tidak akan dikirim ulang.' :
+                'Pastikan Anda sudah memeriksa grup dan pesan belum diterima. Pesan bisa terkirim dua kali jika pengiriman sebelumnya terlambat.';
+            if (received && entry.part && entry.part.split('/')[0] !== entry.part.split('/')[1]) notice += ' Bagian berikutnya akan masuk antrean.';
+        }
+        const identity = 'Notifikasi #' + row.id + ' ke ' + (entry.title || entry.target) + (entry.part ? ' · Bagian ' + entry.part : '');
+        change(title, identity + '. ' + notice, button, async () => {
+            const result = await $.ajax({method: 'POST', url: row.url, headers, data});
             const top = body.scrollTop, left = body.scrollLeft;
             const updated = result.row;
             const filter = options();
@@ -263,12 +313,12 @@
             body.scrollTop = top;
             body.scrollLeft = left;
             updateProgress();
-            await Swal.fire({icon: result.success ? 'success' : 'warning', titleText: channels[key] + ' · ' + states[updated[key].state],
+            await Swal.fire({icon: updated[key].state === 'queued' ? 'info' : (result.success ? 'success' : 'warning'), titleText: channels[key] + ' · ' + states[updated[key].state],
                 text: 'Notifikasi #' + row.id + ' · ' + (entry.title || entry.target)});
         });
     });
     document.getElementById('cleanup').onclick = () => change('Bersihkan histori terkirim?',
-        'Hapus permanen semua notifikasi yang berhasil di seluruh kanal tujuan, termasuk di luar filter. Pesan yang gagal tetap disimpan.', 'Hapus', async () => {
+        'Hapus permanen semua notifikasi yang berhasil di seluruh kanal tujuan, termasuk di luar filter. Pesan gagal atau belum pasti tetap disimpan.', 'Hapus', async () => {
             const result = await $.ajax({method: 'DELETE', url: @js(route('histori.delete-sended')), headers});
             await Swal.fire({icon: 'success', titleText: result.count + ' notifikasi dihapus'});
             pendingReset = true;

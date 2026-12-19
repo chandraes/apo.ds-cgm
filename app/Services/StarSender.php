@@ -2,7 +2,10 @@
 
 namespace App\Services;
 
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -24,9 +27,48 @@ class StarSender
         $this->file = $file;
     }
 
-    public function sendGroup(): bool
+    /**
+     * Permintaan teks grup untuk dipakai langsung atau di dalam Http::pool (pola Saind).
+     */
+    public function requestGroup(PendingRequest $client): Response|PromiseInterface
     {
-        return $this->deliver('text');
+        return $client->connectTimeout(5)->timeout(20)->withoutRedirecting()
+            ->withHeaders(['Authorization' => (string) $this->apikey])
+            ->post('https://api.starsender.online/api/send', [
+                'messageType' => 'text',
+                'to' => $this->tujuan,
+                'body' => $this->pesan,
+            ]);
+    }
+
+    /**
+     * true diterima, false ditolak, null tidak pasti (koneksi terputus atau respons tidak dikenal).
+     */
+    public static function accepted(mixed $response): ?bool
+    {
+        if (! $response instanceof Response || ! is_bool($response->json('success'))) {
+            return null;
+        }
+
+        return $response->successful() && $response->json('success');
+    }
+
+    public function sendGroup(): ?bool
+    {
+        if (blank($this->apikey) || blank($this->tujuan)) {
+            return false;
+        }
+        try {
+            $response = $this->requestGroup(Http::acceptJson());
+            if (self::accepted($response)) {
+                return true;
+            }
+        } catch (ConnectionException) {
+            $response = null;
+        }
+        Log::warning('StarSender tidak menerima pengiriman WA.', ['http_status' => $response?->status()]);
+
+        return self::accepted($response);
     }
 
     public function sendWa()

@@ -25,6 +25,7 @@ use App\Http\Controllers\RekeningController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StatistikController;
 use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\TelegramGroupController;
 use App\Http\Controllers\WaController;
 use Illuminate\Support\Facades\Route;
 
@@ -65,10 +66,13 @@ Route::group(['middleware' => ['auth']], function () {
             Route::get('/wa', [WaController::class, 'index'])->name('pengaturan.wa');
             Route::get('/wa/get-wa-group', [WaController::class, 'get_group_wa'])->name('pengaturan.wa.get-group-wa');
             Route::patch('/wa/{group_wa}/update', [WaController::class, 'update'])->name('pengaturan.wa.update');
-            Route::patch('/wa/{group_wa}/mode', [WaController::class, 'updateMode'])->middleware('throttle:30,1')->name('pengaturan.wa.mode');
-            Route::get('/wa/telegram-groups', [WaController::class, 'telegramGroups'])->middleware('throttle:10,1')->name('pengaturan.wa.telegram-groups');
-            Route::patch('/wa/{group_wa}/telegram', [WaController::class, 'updateTelegram'])->middleware('throttle:15,1')->name('pengaturan.wa.telegram');
-            Route::post('/wa/{group_wa}/telegram/test', [WaController::class, 'testTelegram'])->middleware('throttle:6,1')->name('pengaturan.wa.telegram-test');
+            Route::patch('/wa/{group}/mode', [WaController::class, 'mode'])->whereNumber('group')->middleware('throttle:30,1')->name('pengaturan.wa.mode');
+            Route::get('/wa/monitor', [WaController::class, 'monitor'])->name('pengaturan.wa.monitor');
+            Route::post('/telegram/sync', [TelegramGroupController::class, 'sync'])->middleware('throttle:6,1')->name('pengaturan.telegram.sync');
+            Route::prefix('telegram/{group}')->whereNumber('group')->middleware('throttle:15,1')->controller(TelegramGroupController::class)->group(function (): void {
+                Route::patch('/', 'update')->name('pengaturan.telegram.update');
+                Route::post('/test', 'test')->name('pengaturan.telegram.test');
+            });
 
             Route::get('/akun', [PengaturanController::class, 'index'])->name('pengaturan.akun');
             Route::post('/akun/store', [PengaturanController::class, 'store'])->name('pengaturan.akun.store');
@@ -77,7 +81,8 @@ Route::group(['middleware' => ['auth']], function () {
         });
 
         Route::get('/histori-pesan', [HistoriController::class, 'index'])->name('histori-pesan');
-        Route::post('/histori-pesan/resend/{pesanWa}', [HistoriController::class, 'resend'])->name('histori.resend');
+        Route::get('/histori-pesan/{pesanWa}/attempts', [HistoriController::class, 'attempts'])->whereNumber('pesanWa')->name('histori.attempts');
+        Route::post('/histori-pesan/resend/{pesanWa}', [HistoriController::class, 'resend'])->whereNumber('pesanWa')->middleware('throttle:20,1')->name('histori.resend');
         Route::delete('/histori-pesan/delete-sended', [HistoriController::class, 'delete_sended'])->name('histori.delete-sended');
         // END ROUTE PENGATURAN
 

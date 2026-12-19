@@ -4,30 +4,35 @@ namespace App\Http\Controllers;
 
 use App\Models\GroupWa;
 use App\Models\PesanWa;
+use App\Services\NotificationMonitor;
+use App\Services\NotificationQueue;
+use App\Services\TelegramDirectory;
 use App\Services\TelegramSender;
 use App\Services\WaStatus;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class WaController extends Controller
 {
-    public function index(TelegramSender $telegram): View
+    public function index(TelegramDirectory $directory, TelegramSender $telegram): View
     {
-        $data = GroupWa::orderBy('id')->get();
-
         return view('pengaturan.wa.index', [
-            'data' => $data,
+            'data' => GroupWa::orderBy('id')->get(),
             'modes' => GroupWa::MODES,
             'channels' => PesanWa::CHANNELS,
             'telegramReady' => $telegram->configured(),
-            'telegramGroups' => $data->whereNotNull('telegram_chat_id')
-                ->map(fn (GroupWa $group): array => ['id' => (string) $group->telegram_chat_id, 'title' => (string) $group->telegram_title])
-                ->unique('id')->values(),
+            'telegramGroups' => $directory->groups(),
         ]);
+    }
+
+    public function monitor(NotificationMonitor $monitor): JsonResponse
+    {
+        return response()->json($monitor->snapshot())->header('Cache-Control', 'private, no-store');
     }
 
     public function get_group_wa(): JsonResponse
@@ -46,64 +51,57 @@ class WaController extends Controller
             'nama_group' => 'required|string|max:255',
             'group_id' => 'required|string|max:255',
         ]);
-        $group_wa->update($data);
+        DB::transaction(function () use ($group_wa, $data): void {
+            $group = GroupWa::lockForUpdate()->findOrFail($group_wa->id);
+            if (config('queue.group_notifications') && $group->nama_group !== $data['nama_group']) {
+                NotificationQueue::cancel($group->untuk, 'whatsapp');
+            }
+            $group->update($data);
+        });
 
-        return response()->json(['nama_group' => $group_wa->nama_group, 'group_id' => $group_wa->group_id]);
+        return response()->json($data);
     }
 
-    public function updateMode(Request $request, GroupWa $group_wa, TelegramSender $telegram): JsonResponse
+    public function mode(Request $request, GroupWa $group, TelegramSender $telegram): JsonResponse
     {
         $data = $request->validate([
             'mode' => ['required', Rule::in(array_keys(GroupWa::MODES))],
             'previous' => ['required', 'string'],
+            'chat_id' => ['nullable', 'string'],
+            'wa_id' => ['nullable', 'string'],
         ]);
-
-        return DB::transaction(function () use ($data, $group_wa, $telegram): JsonResponse {
-            $group = GroupWa::lockForUpdate()->findOrFail($group_wa->id);
-            abort_unless($group->notification_mode === $data['previous'], 409, 'Kanal sudah diubah di tempat lain. Muat ulang halaman.');
-            $group->notification_mode = $data['mode'];
-            if ($group->usesWhatsApp() && blank($group->nama_group)) {
-                throw ValidationException::withMessages(['mode' => 'Atur grup WhatsApp sebelum mengaktifkan kanal ini.']);
+        $previous = $group->notification_mode;
+        $group->notification_mode = $data['mode'];
+        $stale = 'Pengaturan sudah berubah. Muat ulang halaman.';
+        abort_if($previous !== $data['previous'] || (string) ($data['chat_id'] ?? '') !== (string) $group->telegram_chat_id
+            || (string) ($data['wa_id'] ?? '') !== (string) $group->nama_group, 409, $stale);
+        if ($group->usesWhatsApp() && (blank($group->nama_group) || blank(config('services.starsender.key')))) {
+            throw ValidationException::withMessages(['mode' => 'Lengkapi tujuan WhatsApp dan konfigurasi StarSender terlebih dahulu.']);
+        }
+        if ($group->usesTelegram()) {
+            if (blank($group->telegram_chat_id)) {
+                throw ValidationException::withMessages(['mode' => 'Pilih grup Telegram terlebih dahulu.']);
             }
-            if ($group->usesTelegram() && (blank($group->telegram_chat_id) || ! $telegram->configured())) {
-                throw ValidationException::withMessages(['mode' => 'Atur grup Telegram dan TELEGRAM_BOT_TOKEN sebelum mengaktifkan kanal ini.']);
-            }
-            $group->save();
-
-            return response()->json(['mode' => $group->notification_mode]);
-        });
-    }
-
-    public function telegramGroups(TelegramSender $telegram): JsonResponse
-    {
-        return response()->json(['groups' => $telegram->recentGroups()]);
-    }
-
-    public function updateTelegram(Request $request, GroupWa $group_wa, TelegramSender $telegram): JsonResponse
-    {
-        $chat = $this->chatId($request);
-        $title = $telegram->chatTitle($chat);
-        $group_wa->update(['telegram_chat_id' => $chat, 'telegram_title' => $title]);
-
-        return response()->json(['title' => $title, 'chat_id' => $chat]);
-    }
-
-    public function testTelegram(Request $request, GroupWa $group_wa, TelegramSender $telegram): JsonResponse
-    {
-        abort_unless($this->chatId($request) === (string) $group_wa->telegram_chat_id, 409, 'Grup Telegram sudah berubah. Muat ulang halaman.');
-        [$sent] = $telegram->send((string) $group_wa->telegram_chat_id,
-            "✅ *Uji notifikasi Telegram*\nKategori: ".strtoupper($group_wa->untuk)."\nPesan pengujian tanpa data transaksi.");
-        if (! $sent) {
-            throw ValidationException::withMessages(['telegram' => 'Pesan uji belum terkirim. Periksa TELEGRAM_BOT_TOKEN, Chat ID dan keanggotaan bot di grup.']);
+            $telegram->groupTitle((string) $group->telegram_chat_id);
+        }
+        if ($previous !== $data['mode']) {
+            DB::transaction(function () use ($group, $previous, $data, $stale): void {
+                $updated = GroupWa::whereKey($group->id)->where('notification_mode', $previous)
+                    ->where('telegram_chat_id', $group->telegram_chat_id)->where('nama_group', $group->nama_group)
+                    ->update(['notification_mode' => $data['mode']]);
+                abort_unless($updated, 409, $stale);
+                if (config('queue.group_notifications')) {
+                    if (! $group->usesWhatsApp()) {
+                        NotificationQueue::cancel($group->untuk, 'whatsapp');
+                    }
+                    if (! $group->usesTelegram()) {
+                        NotificationQueue::cancel($group->untuk, 'telegram');
+                    }
+                }
+            });
+            Log::info('Kanal notifikasi grup diubah.', ['user_id' => $request->user()->id, 'kategori' => $group->untuk, 'dari' => $previous, 'ke' => $data['mode']]);
         }
 
-        return response()->json(['title' => $group_wa->telegram_title]);
-    }
-
-    private function chatId(Request $request): string
-    {
-        return $request->validate(['chat_id' => ['required', 'string', 'regex:/^-[1-9][0-9]{0,15}$/D']], [
-            'chat_id.regex' => 'Chat ID grup Telegram berupa angka dengan tanda minus di depan.',
-        ])['chat_id'];
+        return response()->json(['mode' => $data['mode']]);
     }
 }

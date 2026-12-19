@@ -28,7 +28,22 @@ return [
     |
     */
 
+    /*
+    | Antrean notifikasi grup WhatsApp/Telegram. Bila false, notifikasi dikirim langsung saat request.
+    */
+
+    'group_notifications' => env('NOTIFICATION_QUEUE_ENABLED', false),
+
     'connections' => [
+
+        'notifications' => [
+            'driver' => 'database',
+            'table' => 'notification_jobs',
+            'queue' => 'notifications-wa',
+            'retry_after' => 90,
+            // Insert on the application's connection so rollbacks also remove queued work.
+            'after_commit' => false,
+        ],
 
         'sync' => [
             'driver' => 'sync',
